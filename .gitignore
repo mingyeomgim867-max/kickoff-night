@@ -1,0 +1,10 @@
+# 파일 분리 전 단일 파일 백업 (같은 내용이 커밋 c4093c4 의 index.html 에 남아 있다)
+index.html.bak
+
+# 운영체제와 편집기가 만드는 찌꺼기
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.idea/
+*~

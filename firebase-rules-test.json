@@ -1,0 +1,64 @@
+{
+  /* 킥오프 나이트 · 1단계 시험용 규칙 (테스트 계정에만 적용)
+
+     이 규칙은 저장 번호 검사를 테스트 계정 zztest01 한 명에게만 건다.
+     다른 사람들은 지금과 완전히 똑같이 동작하므로 친구들이 게임을 하고 있어도 안전하다.
+
+     여기서 검사가 제대로 도는 것을 확인한 다음 firebase-rules.json 으로 바꿔서
+     모두에게 적용한다. */
+
+  "rules": {
+
+    // 기록: 본인만 읽고 쓴다. 남의 기록은 보지도 고치지도 못한다.
+    "saves": {
+      "$uid": {
+        ".read":  "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid",
+
+        /* 저장 번호(sv) 검사. 맨 앞의 $uid 비교 때문에 테스트 계정이 아니면
+           바로 통과한다. 테스트 계정일 때만 "지금보다 딱 1 큰 번호"를 요구한다. */
+        ".validate": "$uid !== 'SNt8nj9xVyYxDxf4V9XDAo7lNqx1' || (newData.hasChild('sv') && newData.child('sv').isNumber() && (!data.hasChild('sv') || newData.child('sv').val() === data.child('sv').val() + 1))",
+
+        // 접속 번호(sid). 새 창이 들어오면 먼저 켜둔 창이 이 값을 보고 스스로 멈춘다.
+        "sid": { ".validate": "newData.isString() && newData.val().length <= 40" },
+
+        /* 코인 상한. 게임 안의 상한은 1,000만이고 여기는 3,000만으로 여유를 둔다. */
+        "coins": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 30000000"
+        },
+
+        // 강화 단계와 진화 단계도 서버에서 한 번 더 막는다.
+        "own": {
+          "$i": {
+            "lv": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10" },
+            "ev": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 5" }
+          }
+        }
+      }
+    },
+
+    // 이름과 전적: 로그인한 사람은 볼 수 있고, 쓰는 것은 본인만.
+    "profiles": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+
+    /* 이용 정지: 본인 것만 읽을 수 있고 아무도 쓰지 못한다. */
+    "bans": {
+      "$uid": {
+        ".read":  "auth != null && auth.uid === $uid",
+        ".write": false
+      }
+    },
+
+    /* 1대1 대전 방: 로그인한 사람끼리 주고받는다. */
+    "rooms": {
+      "$code": {
+        ".read":  "auth != null",
+        ".write": "auth != null"
+      }
+    }
+  }
+}

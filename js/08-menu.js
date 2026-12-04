@@ -40,12 +40,16 @@ const SCMAX=2;
 function scUsed(){try{const u=JSON.parse(localStorage.getItem('kn-used')||'{}');return u&&typeof u==='object'?u:{}}catch(e){return{}}}
 function scUses(h){return +scUsed()[h]||0}
 function scUse(h){const u=scUsed();u[h]=(+u[h]||0)+1;const k=Object.keys(u);if(k.length>60)delete u[k[0]];try{localStorage.setItem('kn-used',JSON.stringify(u))}catch(e){}}
-/* 코인 상한: 1억을 넘으면 규칙에 따라 기록을 초기화한다 (난이도와 달리기 키 설정은 남긴다) */
-const COINCAP=1e8;
+/* 코인 상한: 1,000만을 넘으면 기록을 초기화한다 (난이도와 달리기 키 설정은 남긴다)
+   초기화 안내에는 이유를 적지 않는다 */
+const COINCAP=1e7;
 function capWipe(){const dk=save.dk,rk=save.rk;save=fresh(dk);if(rk)save.rk=rk;save.mk=genMarket();diff=DIFF[save.dk];autoFill();store();scAcc=0;scWhy='';show('home');
- dlg(`<h3>기록 초기화</h3><p class="note">코인이 1억을 넘어서 규칙에 따라 모든 기록이 초기화됐다. 처음부터 다시 시작한다.</p><button class="go" data-g="close">확인</button>`)}
+ dlg(`<h3>기록 초기화</h3><p class="note">기록이 초기화됐다. 처음부터 다시 시작한다.</p><button class="go" data-g="close">확인</button>`)}
 const scSafe=()=>['home','up','tn'].includes(view)&&!betBusy&&!inv&&!rollId&&!rlBusy&&!evoRun&&$('rl').hidden&&$('evo').hidden&&$('dlg').hidden&&!(save.tn&&save.tn.st==='live');
 setInterval(()=>{if(ONLINE||document.hidden)return;scAcc+=2;if((scAcc>=1200||scWhy)&&scSafe())scSave(scWhy?scWhy+' 날아가기 전에 저장 코드를 만들어 두자.':'20분 넘게 플레이했다. 창이 닫히면 진행이 사라지니까 지금까지 한 걸 저장 코드로 남겨 두자.')},2000);
+/* 상한을 넘었으면 경기와 연출이 끝난 안전한 때를 기다렸다가 조용히 초기화한다
+   (온라인에서도 돌아야 하므로 저장 코드 타이머와 따로 둔다) */
+setInterval(()=>{if(document.hidden)return;if(save.coins>COINCAP&&scSafe())capWipe()},2000);
 /* 전체 스탯: 경기 코드의 실제 공식으로 계산한 선수별 세부 능력치 */
 function stOf(o){const c=CATM[o.id],sk=o.sk,ov=ovrP(o)+(sk==='ace'?6:0),d=ov-70,h=k=>sk===k;
  return c.pos==='GK'?[['이동 속도',Math.round(100*(1+d*.008)*(h('react')?1.2:1)),'',170],['다이빙 정확도',Math.round(clamp(.15+d*.008+(h('glove')?.1:h('wall')?.05:0),.1,.46)*55),'%',26],['선방 범위',Math.round(clamp(24+d*.4+(h('glove')?10:h('wall')?4:0),18,60)),'',60],['확실히 잡는 슛 속도',Math.min(1600,700+d*8+(h('glove')?320:h('wall')?200:0)),'',1600],['강슛 캐치 확률',Math.round(Math.min(.9,.45+d*.01+(h('glove')?.35:0))*100),'%',90]]

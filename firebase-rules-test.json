@@ -13,7 +13,10 @@
     "saves": {
       "$uid": {
         ".read":  "auth != null && auth.uid === $uid",
-        ".write": "auth != null && auth.uid === $uid",
+        /* 처음 만든 계정은 관리자가 승인해야 저장할 수 있다. 정지당한 사람이 계정을 새로
+           만들어 돌아오는 걸 막는다. 승인은 콘솔에서 allow/{계정번호} 에 true 를 넣으면 된다.
+           이미 기록이 있는 사람(data.exists)은 그대로 통과하므로 기존 친구들은 영향이 없다. */
+        ".write": "auth != null && auth.uid === $uid && ($uid !== 'SNt8nj9xVyYxDxf4V9XDAo7lNqx1' || data.exists() || root.child('allow').child($uid).val() === true)",
 
         /* 저장 번호(sv) 검사. 맨 앞의 $uid 비교 때문에 테스트 계정이 아니면
            바로 통과한다. 테스트 계정일 때만 "지금보다 딱 1 큰 번호"를 요구한다. */
@@ -37,6 +40,14 @@
       }
     },
 
+    /* 승인 목록: 본인 것만 읽을 수 있고 아무도 쓰지 못한다.
+       관리자가 콘솔에서 allow/{계정번호} 에 true 를 직접 넣는다. */
+    "allow": {
+      "$uid": {
+        ".read":  "auth != null && auth.uid === $uid",
+        ".write": false
+      }
+    },
     // 이름과 전적: 로그인한 사람은 볼 수 있고, 쓰는 것은 본인만.
     "profiles": {
       ".read": "auth != null",

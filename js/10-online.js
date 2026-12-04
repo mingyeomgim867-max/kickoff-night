@@ -13,7 +13,7 @@ const sanL=l=>SLOT.map((_,i)=>{const o=Array.isArray(l)?l[i]:(l&&typeof l==='obj
  return{id:o.id,lv:clamp(Math.floor(+o.lv||0),0,MAXLV),ev:clamp(Math.floor(+o.ev||0),0,EVMAX),sk:SK[o.sk]&&poolOf(o.id).includes(o.sk)?o.sk:null,nm:cleanName(o.nm)||CATM[o.id].name}});
 const sanBet=b=>{b=Math.floor(+b||0);return b>0&&b<=COINMAX?b:0};
 const sanMeta=m=>Object.assign({},m,{hn:okName(m.hn)?m.hn:'상대',gn:okName(m.gn)?m.gn:'상대',hl:sanL(m.hl),gl:sanL(m.gl),bet:sanBet(m.bet)});
-let NET=null,ME=null,cloudReady=false,cloudT=null,banOff=null;
+let NET=null,ME=null,cloudReady=false,cloudT=null,banOff=null,allowOff=null;
 
 /* ---------- 네트워크 계층: Firebase 또는 테스트용 가짜 서버 ---------- */
 function netFirebase(){const FB=firebase;FB.initializeApp(FBCFG);const au=FB.auth(),db=FB.database();
@@ -109,6 +109,9 @@ async function onLogin(u){ME=u;cloudReady=false;$('accN').textContent=u.name+' �
  if(banOff)banOff();banOff=NET.on('bans/'+u.uid,v=>{if(v)banned()});
  NET.update('profiles/'+u.uid,{n:u.name,t:Date.now()}).catch(()=>{});
  let cs=null;try{cs=await NET.get('saves/'+u.uid)}catch(e){authEl.hidden=false;aMsg('기록을 불러오지 못했다. 인터넷 연결을 확인하고 다시 로그인해 줘');return}
+ /* 처음 들어온 계정은 관리자가 승인해야 시작할 수 있다. 밴당한 사람이 계정을 새로 파서
+    돌아오는 걸 막으려는 것이다. 이미 기록이 있는 사람은 그대로 통과한다 (규칙도 같은 조건) */
+ if(!cs){const al=await NET.get('allow/'+u.uid).catch(()=>null);if(!al){pending(u);return}}
  authEl.hidden=true;
  if(cs){svNum=Math.max(0,Math.floor(+cs.sv||0));useSave(cs);cloudReady=true;claimSid();return}
  const local=null;
@@ -116,6 +119,18 @@ async function onLogin(u){ME=u;cloudReady=false;$('accN').textContent=u.name+' �
   $('dlg').dataset.lock=1;const fin=yes=>{delete $('dlg').dataset.lock;useSave(yes?local:null);cloudReady=true;store()};$('impY').onclick=()=>fin(true);$('impN').onclick=()=>fin(false)}
  else{svNum=0;useSave(null);cloudReady=true;claimSid();store()}}
 function banned(){cloudReady=false;authEl.hidden=false;authEl.querySelector('.ab').innerHTML='<h2>이용 정지</h2><p class="note">이 계정은 이용이 정지되었다. 게임 관리자에게 문의해 줘.</p>'}
+/* 승인 대기 화면. 자기 계정 번호를 보여주고 관리자가 승인하면 알아서 넘어간다 */
+function pending(u){cloudReady=false;authEl.hidden=false;
+ authEl.querySelector('.ab').innerHTML=`<h2>승인 대기 중</h2><p class="note">새로 만든 계정은 관리자가 승인해야 게임을 할 수 있다. 아래 계정 번호를 관리자에게 보내 줘.</p>
+  <p class="note">아이디 <b style="color:var(--lime)">${esc(u.name)}</b></p>
+  <input id="pdU" class="nin" readonly value="${esc(u.uid)}" style="font-size:12px">
+  <button class="go" id="pdC">계정 번호 복사</button>
+  <p class="scw" style="color:var(--mut)">승인되면 이 화면이 저절로 넘어간다. 창을 열어 둔 채로 기다리면 된다.</p>
+  <button class="ghost" id="pdO">로그아웃</button>`;
+ $('pdC').onclick=()=>{try{const e=$('pdU');e.select();e.setSelectionRange(0,99);document.execCommand('copy');$('pdC').textContent='복사됐다'}catch(x){}};
+ $('pdO').onclick=()=>{if(allowOff){try{allowOff()}catch(x){}allowOff=null}NET.auth.signOut()};
+ if(allowOff){try{allowOff()}catch(x){}}
+ allowOff=NET.on('allow/'+u.uid,v=>{if(v)location.reload()})}
 
 /* 온라인에서는 저장 코드로 불러오기를 막는다 (숨긴 버튼을 개발자 도구로 되살려도 동작하지 않게) */
 document.addEventListener('click',e=>{const b=e.target&&e.target.closest&&e.target.closest('[data-g],#bLoad,#bSave');if(!b)return;const g=b.dataset.g;if(b.id==='bLoad'||b.id==='bSave'||g==='sload'||g==='sapply'){e.stopImmediatePropagation();e.preventDefault()}},true);

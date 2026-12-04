@@ -1,6 +1,9 @@
-﻿$ErrorActionPreference = 'Stop'
-$root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
-$port = 8777
+﻿# 포트를 바꿀 수 있게 해 뒀다. 1대1 대전을 혼자 테스트할 때 쓴다.
+# 파이어베이스 로그인은 주소(포트까지)별로 따로 저장되므로 포트가 다른 서버를 두 개 띄우면
+# 같은 브라우저에서도 계정 두 개로 동시에 로그인할 수 있다.
+param([int]$port = 8777)
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent (Split-Path -Parent $PSCommandPath)
 $listener = New-Object System.Net.Sockets.TcpListener([System.Net.IPAddress]::Loopback, $port)
 $listener.Start()
 Write-Host "serving $root on http://127.0.0.1:$port/"
@@ -45,6 +48,7 @@ while ($true) {
   }
 }
 
-# 쓰는 법: .	ools\serve.ps1  ->  http://127.0.0.1:8777/index.html
+# 쓰는 법: .\tools\serve.ps1          ->  http://127.0.0.1:8777/index.html
+#          .\tools\serve.ps1 -port 8778 ->  http://127.0.0.1:8778/index.html
 # 캐시를 끄고 저장소 폴더를 그대로 열어준다. 고친 걸 바로 새로고침해서 볼 수 있다.
 # 멈추려면 창을 닫거나 Ctrl+C.

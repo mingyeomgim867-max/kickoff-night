@@ -169,7 +169,7 @@ async function pvEnter(code,meta){const cur=await NET.get('rooms/'+code+'/meta')
 
 /* ---------- 대전 시작 ---------- */
 function pvpStart(role,code,meta){meta=sanMeta(meta);delete $('dlg').dataset.lock;$('dlg').hidden=true;autoFill();
- PVP={role,code,hn:meta.hn,gn:meta.gn,gl:meta.gl,hl:meta.hl,in:{},last:{sh:0,su:0,sc:0,ps:0,th:0,hs:0,ac:0,bd:0},cnt:{sh:0,su:0,sc:0,ps:0,th:0,hs:0,ac:0,bd:0},cg:0,buf:[],sendT:0,lastIn:'',bn:-1,sc:[0,0],owner:-1,done:false,rc:null,pr:null,prP:null,bo:null};
+ PVP={role,code,hn:meta.hn,gn:meta.gn,gl:meta.gl,hl:meta.hl,in:{},last:{sh:0,su:0,sc:0,ps:0,th:0,hs:0,ac:0,bd:0},cnt:{sh:0,su:0,sc:0,ps:0,th:0,hs:0,ac:0,bd:0},cg:0,buf:[],sendT:0,lastIn:'',bn:-1,sc:[0,0],owner:-1,done:false,rc:null,pr:null,prP:null,bo:null,gp:[],lr:null,pd:PVDELAY};
  PVP.bet=meta.bet;if(PVP.bet){save.coins=Math.max(0,save.coins-PVP.bet);save.pvb=PVP.bet;store();coinsUI();cloudFlush()}
  au();crowdOn();gmOn();SFX.whistle(.5);diff=DIFF.hard;tnM=null;mEnd=MATCH;oppN=meta.gn;demo=false;score=[0,0];clock=0;lastClk='';spx=null;shake=0;spCd=0;rfCd=0;rf=null;acc=null;gHits=0;gBroken=false;rp=null;accCd=0;
  testLine=role==='guest'?meta.hl.map(o=>o&&{id:o.id,lv:o.lv,ev:o.ev,sk:o.sk}):null;
@@ -178,7 +178,7 @@ function pvpStart(role,code,meta){meta=sanMeta(meta);delete $('dlg').dataset.loc
  mk();players.filter(q=>q.t===0).forEach((q,i)=>{const o=meta.hl[i];if(o)q.hn=o.nm});players.filter(q=>q.t===1).forEach((q,i)=>{const o=meta.gl[i];if(o)q.hlv=o.lv});kickoff(0);state='play';ov.hidden=true;banner(PVP.bet?`킥오프 · ${fmt(PVP.bet)} 코인 내기`:'킥오프',PVP.bet?1.6:1);hud();
  if(role==='host'){offs.push(NET.on('rooms/'+code+'/i',v=>{if(v&&PVP)PVP.in=v}));
   offs.push(NET.on('rooms/'+code+'/meta/gq',v=>{if(v&&PVP&&!PVP.done&&state!=='end'){banner(PVP.gn+' 나감',1.5);pvpEnd(true)}}))}
- else{human=null;offs.push(NET.on('rooms/'+code+'/s',v=>{if(!v||!PVP)return;const B=PVP.buf,lt=B.length?B[B.length-1].s.ts:-1;if(!(+v.ts>lt))return;B.push({r:performance.now(),s:v});if(B.length>24)B.shift()}))}}
+ else{human=null;offs.push(NET.on('rooms/'+code+'/s',v=>{if(!v||!PVP)return;const B=PVP.buf,lt=B.length?B[B.length-1].s.ts:-1;if(!(+v.ts>lt))return;const nr=performance.now();if(PVP.lr!=null){PVP.gp.push(nr-PVP.lr);if(PVP.gp.length>PVDWIN)PVP.gp.shift()}PVP.lr=nr;B.push({r:nr,s:v});if(B.length>24)B.shift()}))}}
 
 /* ---------- 호스트: 상태 보내기 / 게스트: 입력 보내기와 화면 맞추기 ---------- */
 const r1=v=>Math.round(v*10)/10,idx=p=>p?players.indexOf(p):-1;
@@ -193,7 +193,13 @@ function fxEnc(v,d){if(v===null||v===undefined)return null;if(typeof v==='number
 function fxDec(v,prev){if(v===null||typeof v!=='object')return v;if(v['@']!==undefined)return players[v['@']]||null;if(v['@b'])return ball;if(Array.isArray(v))return v.map(x=>fxDec(x));const o={};for(const k in v){if(k==='_age'){o.t0=performance.now()-v._age;continue}o[k]=fxDec(v[k])}
  if(prev&&typeof prev==='object'){for(const k of FXSKIP)if(prev[k]!==undefined&&o[k]===undefined)o[k]=prev[k]}return o}
 function fxSnap(){const f={};for(const k of FXK){const v=fxGet(k);if(v)f[k]=fxEnc(v,0)}return f}
-const PVDELAY=110,PFL=L+6,PFR=R-6,PFT=T+6,PFB=B-6;
+/* 보간 지연. 받은 상태를 얼마나 과거로 그릴지다. 이 시간보다 오래 스냅샷이 끊기면
+   그려줄 게 없어서 화면이 그 자리에 얼어붙는다 (실측: 110 고정이면 20초에 23번 멈췄다).
+   그래서 고정값이 아니라 최근 도착 간격의 최대값에 맞춰 올린다. PVDELAY 는 이제 최소값이다.
+   측정값(1대1 실제 통신 20초): 도착 간격 중간값 67ms 95% 119ms 최대 247ms.
+   110 고정 = 23번 멈춤 합계 517ms / 적응형 = 2번 합계 27ms 평균 지연 215ms.
+   올리면 상대와 내 것이 아닌 공이 더 과거로 보인다. 내 선수는 예측이라 조작은 그대로 즉각적이다 */
+const PVDELAY=200,PVDMAX=400,PVDWIN=90,PFL=L+6,PFR=R-6,PFT=T+6,PFB=B-6;
 function snap(){const a=[];for(const p of players)a.push(r1(p.x),r1(p.y),r1(p.fx),r1(p.fy),r1(p.ph%100),r1(p.st),p.dash>0?1:0,p.dv?1:0,p.down>0?1:0,p.zz?1:0);
  return{ts:Math.round(performance.now()),st:state,c:r1(clock),sc:score,b:[r1(ball.x),r1(ball.y),r1(ball.vx),r1(ball.vy),r1(ball.rot||0),Math.round((ball.cv||0)*100)/100,idx(ball.owner)],p:a,h1:idx(human),h2:idx(human2),bt:bannerTxt,bm:bannerMax,bn:bannerSeq,tt:ttStack,fx:fxSnap(),sk:r1(shake),gh:gHits,gb:gBroken?1:0}}
 pvpSend=k=>{if(!PVP)return;PVP.cnt[k]++;PVP.sendT=Math.min(PVP.sendT,.9)}
@@ -210,8 +216,14 @@ pvpHook=dt=>{if(!PVP||!room)return;const P=PVP;
     그려줄 시각(rc)은 실제 시간만큼 꾸준히 흐르게 두고 (가장 새 스냅샷 - PVDELAY) 쪽으로 살살 당긴다.
     그래서 스냅샷이 늦게 와도 튀지 않고 가장 새 것에서 잠깐 멈춰 기다린다 */
  const B=P.buf;if(!B.length)return;const nwT=B[B.length-1].s.ts,owT=B[0].s.ts;
- if(P.rc==null||P.rc<owT-500||P.rc>nwT+500)P.rc=nwT-PVDELAY;
- else{P.rc+=dt*1000;P.rc+=(nwT-PVDELAY-P.rc)*Math.min(1,dt*2);if(P.rc>nwT)P.rc=nwT;if(P.rc<owT)P.rc=owT}
+ /* 지연을 최근 도착 간격의 최대값 + 20ms 로 맞춘다. 끊김이 심해지면 빨리 올리고 (dt*8)
+    좋아지면 천천히 내린다 (dt*1.2). 천천히 내려야 다시 끊길 때 또 멈추지 않는다 */
+ let wd=PVDELAY;
+ if(P.gp.length>=8){let mx=0;for(let i=0;i<P.gp.length;i++)if(P.gp[i]>mx)mx=P.gp[i];wd=clamp(mx+20,PVDELAY,PVDMAX)}
+ P.pd+=(wd-P.pd)*Math.min(1,dt*(wd>P.pd?8:1.2));
+ if(P.rc==null||P.rc<owT-700||P.rc>nwT+700)P.rc=nwT-P.pd;
+ /* 그려줄 시각은 절대 뒤로 가지 않게 막는다. 뒤로 가면 화면이 되감긴 것처럼 보인다 */
+ else{const pv=P.rc;P.rc+=dt*1000;P.rc+=(nwT-P.pd-P.rc)*Math.min(1,dt*2);if(P.rc<pv)P.rc=pv;if(P.rc>nwT)P.rc=nwT;if(P.rc<owT)P.rc=owT}
  const rt=P.rc;let a=B[B.length-1],b=a;
  for(let i=0;i<B.length-1;i++)if(B[i].s.ts<=rt&&B[i+1].s.ts>=rt){a=B[i];b=B[i+1];break}
  const k=b.s.ts>a.s.ts?clamp((rt-a.s.ts)/(b.s.ts-a.s.ts),0,1):1,S=b.s,SA=a.s,L2=(x,y)=>x+(y-x)*k;

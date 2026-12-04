@@ -30,13 +30,10 @@
 
         // 접속 번호(sid). 새 창이 들어오면 먼저 켜둔 창이 이 값을 보고 스스로 멈춘다.
         "sid": { ".validate": "newData.isString() && newData.val().length <= 40" },
-
-        /* 코인 상한. 게임 안의 상한은 1,000만이고 여기는 3,000만으로 여유를 둔다.
-           상한 근처에서 주식이 크게 오르면 한때 2,500만까지 갈 수 있는데, 그걸 서버가
-           거부해 버리면 정상 플레이어에게 저장 실패 안내가 뜨기 때문이다.
-           게임 쪽 상한(COINCAP)을 바꾸면 이 숫자도 같이 바꿔야 한다. */
+        /* 코인 상한. 게임 안의 1,000만 상한은 없앴고 여기는 100억으로 둔다.
+           online.js 의 COINMAX 와 같은 값이어야 한다. */
         "coins": {
-          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 30000000"
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000000000"
         },
 
         // 강화 단계와 진화 단계도 서버에서 한 번 더 막는다.

@@ -44,7 +44,7 @@ function applySave(s){save=fresh();if(s){save.coins=Math.max(0,Math.floor(+s.coi
  if(Array.isArray(s.mk))save.mk=s.mk.filter(id=>CATM[id]);
  save.prot=Math.max(0,Math.floor(+s.prot||0));save.gen=Math.max(0,Math.floor(+s.gen||0));save.useProt=s.useProt!==false;
  if(s.stk&&typeof s.stk==='object')for(const k in s.stk){const v=+s.stk[k];if(isFinite(v)&&v>0)save.stk[k]=v}
- if(s.pend&&isFinite(+s.pend.q)&&isFinite(+s.pend.p)&&isFinite(+s.pend.lr)){const q=Math.max(0,Math.floor(+s.pend.q)),pr=Math.max(0,+s.pend.p),lr=clamp(+s.pend.lr,Math.log(.1),Math.log(2.5));save.coins+=Math.round(q*pr*Math.exp(lr))}
+ if(s.pend&&isFinite(+s.pend.q)&&isFinite(+s.pend.p)&&isFinite(+s.pend.lr)){const q=Math.max(0,Math.floor(+s.pend.q)),pr=Math.max(0,+s.pend.p),lr=clamp(+s.pend.lr,Math.log(.1),Math.log(2));save.coins+=Math.round(q*pr*Math.exp(lr))}
  else if(s.pend&&isFinite(+s.pend.amt)&&isFinite(+s.pend.r)){const a=Math.max(0,Math.floor(+s.pend.amt)),r=clamp(+s.pend.r,-.3,.3);save.coins+=Math.round(a*(1+r));if(save.stk[s.pend.id])save.stk[s.pend.id]*=1+r}}}
 try{applySave(JSON.parse(localStorage.getItem('kn-save')||'null'))}catch(e){save=fresh()}
 save.pend=null;

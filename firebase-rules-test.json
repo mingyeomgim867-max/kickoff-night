@@ -25,9 +25,9 @@
         // 접속 번호(sid). 새 창이 들어오면 먼저 켜둔 창이 이 값을 보고 스스로 멈춘다.
         "sid": { ".validate": "newData.isString() && newData.val().length <= 40" },
 
-        /* 코인 상한. 게임 안의 상한은 1,000만이고 여기는 3,000만으로 여유를 둔다. */
+        /* 코인 상한. 게임 안의 1,000만 상한은 없앴고 여기는 100억으로 둔다. */
         "coins": {
-          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 30000000"
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000000000"
         },
 
         // 강화 단계와 진화 단계도 서버에서 한 번 더 막는다.

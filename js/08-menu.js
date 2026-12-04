@@ -40,19 +40,8 @@ const SCMAX=2;
 function scUsed(){try{const u=JSON.parse(localStorage.getItem('kn-used')||'{}');return u&&typeof u==='object'?u:{}}catch(e){return{}}}
 function scUses(h){return +scUsed()[h]||0}
 function scUse(h){const u=scUsed();u[h]=(+u[h]||0)+1;const k=Object.keys(u);if(k.length>60)delete u[k[0]];try{localStorage.setItem('kn-used',JSON.stringify(u))}catch(e){}}
-/* 코인 상한: 1,000만을 넘으면 기록을 초기화한다 (난이도와 달리기 키 설정은 남긴다)
-   초기화 안내에는 이유를 적지 않는다 */
-const COINCAP=1e7;
-function capWipe(){const dk=save.dk,rk=save.rk;save=fresh(dk);if(rk)save.rk=rk;save.mk=genMarket();diff=DIFF[save.dk];autoFill();store();scAcc=0;scWhy='';show('home');
- dlg(`<h3>기록 초기화</h3><p class="note">기록이 초기화됐다. 처음부터 다시 시작한다.</p><button class="go" data-g="close">확인</button>`)}
 const scSafe=()=>['home','up','tn'].includes(view)&&!betBusy&&!inv&&!rollId&&!rlBusy&&!evoRun&&$('rl').hidden&&$('evo').hidden&&$('dlg').hidden&&!(save.tn&&save.tn.st==='live');
 setInterval(()=>{if(ONLINE||document.hidden)return;scAcc+=2;if((scAcc>=1200||scWhy)&&scSafe())scSave(scWhy?scWhy+' 날아가기 전에 저장 코드를 만들어 두자.':'20분 넘게 플레이했다. 창이 닫히면 진행이 사라지니까 지금까지 한 걸 저장 코드로 남겨 두자.')},2000);
-/* 상한을 넘었으면 경기와 연출이 끝난 안전한 때를 기다렸다가 조용히 초기화한다.
-   저장 코드 타이머는 온라인에서 멈추므로 따로 둔다.
-   주식과 도박 화면도 검사 대상에 넣는다. 그 화면에 계속 머무르면서 상한을 넘긴
-   코인을 더 불리는 길을 막기 위해서다 (거래가 진행 중일 때는 끝날 때까지 미룬다) */
-const capSafe=()=>view!=='game'&&!betBusy&&!inv&&!rollId&&!rlBusy&&!evoRun&&$('rl').hidden&&$('evo').hidden&&$('dlg').hidden&&!(save.tn&&save.tn.st==='live');
-setInterval(()=>{if(document.hidden)return;if(save.coins>COINCAP&&capSafe())capWipe()},2000);
 /* 전체 스탯: 경기 코드의 실제 공식으로 계산한 선수별 세부 능력치 */
 function stOf(o){const c=CATM[o.id],sk=o.sk,ov=ovrP(o)+(sk==='ace'?6:0),d=ov-70,h=k=>sk===k;
  return c.pos==='GK'?[['이동 속도',Math.round(100*(1+d*.008)*(h('react')?1.2:1)),'',170],['다이빙 정확도',Math.round(clamp(.15+d*.008+(h('glove')?.1:h('wall')?.05:0),.1,.46)*55),'%',26],['선방 범위',Math.round(clamp(24+d*.4+(h('glove')?10:h('wall')?4:0),18,60)),'',60],['확실히 잡는 슛 속도',Math.min(1600,700+d*8+(h('glove')?320:h('wall')?200:0)),'',1600],['강슛 캐치 확률',Math.round(Math.min(.9,.45+d*.01+(h('glove')?.35:0))*100),'%',90]]
@@ -154,31 +143,33 @@ document.querySelectorAll('[data-side]').forEach(b=>b.addEventListener('click',(
  setTimeout(()=>{const w=res===side;w?SFX.cash():SFX.down();betBusy=false;betHist.unshift({w,a:amt});betHist=betHist.slice(0,12);
   m.className='msg '+(w?'ok':'no');m.textContent=w?`${res?'뒤':'앞'}! 맞혔다 ${fmt(pay)} 코인을 받았다 (수수료 ${fmt(fee)} 코인 제외)`:`${res?'뒤':'앞'}... 틀렸다 ${fmt(amt)} 코인을 잃었다`;renderBet()},
   matchMedia('(prefers-reduced-motion: reduce)').matches?450:1550)}));
-/* 주식 투자: 가상 축구 용품 회사 4곳 1주 단위로 사고 15초 동안 실시간으로 움직이며 중간에 팔 수 있다 최고 +150% 최저 -90% 거래가 끝나면 주가는 다시 처음 가격으로 */
-const COMP=[{id:'gl',n:'그립킹 글러브',s:'골키퍼 장갑',bp:1200,v:.35,rk:'낮음',c:'#facc15'},{id:'bl',n:'스핀볼',s:'축구공',bp:3000,v:.55,rk:'보통',c:'#f1f7f2'},{id:'un',n:'핏라인 유니폼',s:'유니폼',bp:7500,v:.7,rk:'높음',c:'#60a5fa'},{id:'tf',n:'그린필드 터프',s:'인조 잔디',bp:18000,v:.85,rk:'매우 높음',c:'#4ade80'}];
-const STN=60,STDUR=15000,LMIN=Math.log(.1),LMAX=Math.log(2.5);let stSel='gl',inv=null,stHist=[];
+/* 주식 투자: 가상 축구 용품 회사 4곳 1주 단위로 사고 15초 동안 실시간으로 움직이며 중간에 팔 수 있다 최고 +100% 최저 -90% 매수 수수료 3% 거래가 끝나면 주가는 다시 처음 가격으로 */
+const COMP=[{id:'gl',n:'그립킹 글러브',s:'골키퍼 장갑',bp:1200,v:.35,d:.004,rk:'낮음',c:'#facc15'},{id:'bl',n:'스핀볼',s:'축구공',bp:3000,v:.55,d:.033,rk:'보통',c:'#f1f7f2'},{id:'un',n:'핏라인 유니폼',s:'유니폼',bp:7500,v:.7,d:.098,rk:'높음',c:'#60a5fa'},{id:'tf',n:'그린필드 터프',s:'인조 잔디',bp:18000,v:.85,d:.213,rk:'매우 높음',c:'#4ade80'}];
+const STN=60,STDUR=15000,LMIN=Math.log(.1),LMAX=Math.log(2),STFEE=.03;let stSel='gl',inv=null,stHist=[];
 const randn=()=>{let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(6.2832*v)};
 const sprice=c=>c.bp;
-function stPath(c){let m=1;const pts=[0];for(let i=1;i<=STN;i++){m=clamp(m+randn()*c.v/Math.sqrt(STN),.1,2.5);pts.push(Math.log(m))}return{lr:pts[STN],pts}}
+/* 매수 수수료: 1주 값에 3% 를 더 낸다. 어떤 매도 전략을 써도 피할 수 없는 고정 손해라 반복 투자로 돈을 버는 길을 막는다 */
+const bcost=(pr,q)=>Math.round(pr*q*(1+STFEE)),bmax=pr=>Math.floor(save.coins/(pr*(1+STFEE)));
+function stPath(c){let m=1;const pts=[0];for(let i=1;i<=STN;i++){m=clamp(m+randn()*c.v/Math.sqrt(STN)-c.d/STN,.1,2);pts.push(Math.log(m))}return{lr:pts[STN],pts}}
 const pctTxt=x=>(x>=0?'+':'')+(x*100).toFixed(1)+'%';
 function setPnl(lb,g,pc){$('stPnlL').textContent=lb;const v=$('stPnlV');v.textContent=g==null?'0 코인':`${g>=0?'+':''}${fmt(g)} 코인 (${pctTxt(pc)})`;v.className=g==null||g===0?'':g>0?'up':'dn'}
 const stEl=()=>inv?(inv.wait?inv.pz:performance.now())-inv.t0:0;
-function stBtns(mx){const a=$('bInv'),b=$('bSell');if(!inv){if(mx==null)mx=Math.floor(save.coins/sprice(COMP.find(x=>x.id===stSel)));a.disabled=mx<1;a.textContent=mx<1?'코인 부족':'매수';b.disabled=true;b.textContent='매도';return}
+function stBtns(mx){const a=$('bInv'),b=$('bSell');if(!inv){if(mx==null)mx=bmax(sprice(COMP.find(x=>x.id===stSel)));a.disabled=mx<1;a.textContent=mx<1?'코인 부족':'매수';b.disabled=true;b.textContent='매도';return}
  if(inv.wait){a.disabled=false;a.textContent='계속 보유';b.disabled=false;return}const e=stEl();a.disabled=true;a.textContent=e<5000?'5초에 선택':e<10000?'10초에 선택':'15초 자동 매도';b.disabled=true}
 function curLR(){const k=Math.min(1,stEl()/STDUR),f=k*STN,n=Math.floor(f);return n>=STN?inv.pts[STN]:inv.pts[n]+(inv.pts[n+1]-inv.pts[n])*(f-n)}
 function drawSt(){const svg=$('stSvg'),W2=svg.clientWidth||600,H2=svg.clientHeight||240,pl=8,pr=W2<520?44:56,pt=10,pb=24,iw=W2-pl-pr,ih=H2-pt-pb;
  const X=i=>pl+i/STN*iw,Y=v=>pt+(LMAX-v)/(LMAX-LMIN)*ih;let g='';
- for(const m of [2.5,2,1.5,1,.5,.1]){const v=Math.log(m);g+=`<line x1="${pl}" x2="${pl+iw}" y1="${Y(v)}" y2="${Y(v)}" stroke="${m===1?'rgba(255,255,255,.45)':'rgba(255,255,255,.1)'}" stroke-width="1" ${m===1?'':'stroke-dasharray="3 4"'}/><text x="${W2-4}" y="${Y(v)+4}" text-anchor="end" fill="#9db8a6" font-size="12">${m>=1?'+':''}${Math.round((m-1)*100)}%</text>`}
+ for(const m of [2,1.5,1,.5,.1]){const v=Math.log(m);g+=`<line x1="${pl}" x2="${pl+iw}" y1="${Y(v)}" y2="${Y(v)}" stroke="${m===1?'rgba(255,255,255,.45)':'rgba(255,255,255,.1)'}" stroke-width="1" ${m===1?'':'stroke-dasharray="3 4"'}/><text x="${W2-4}" y="${Y(v)+4}" text-anchor="end" fill="#9db8a6" font-size="12">${m>=1?'+':''}${Math.round((m-1)*100)}%</text>`}
  for(const sx of [0,5,10,15])g+=`<text x="${X(sx/15*STN)}" y="${H2-6}" text-anchor="${sx===0?'start':sx===15?'end':'middle'}" fill="#9db8a6" font-size="12">${sx}초</text>`;
  if(inv){const k=Math.min(1,stEl()/STDUR),f=k*STN,n=Math.floor(f),pts=inv.pts.slice(0,n+1);
   if(n<STN)pts.push(curLR());const cur=pts[pts.length-1],col=cur>=0?'#c6f432':'#ff6b5e',m=Math.exp(cur),val=Math.round(inv.q*inv.p*m);
   const line=pts.map((v,i)=>`${i?'L':'M'}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join(''),lx=X(pts.length-1);
   g+=`<path d="${line}L${lx.toFixed(1)} ${Y(0)}L${X(0)} ${Y(0)}Z" fill="${col}" opacity=".12"/><path d="${line}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${lx}" cy="${Y(cur)}" r="5" fill="${col}"/>`;
-  $('stPct').textContent=pctTxt(m-1);$('stPct').className=cur>=0?'up':'dn';$('stVal').textContent=`${fmt(inv.q)}주 · 매수가 ${fmt(inv.p)} → 지금 ${fmt(Math.round(inv.p*m))} · 평가 ${fmt(val)} 코인`;$('bSell').textContent=`매도 ${fmt(val)} 코인`;setPnl('지금 팔면 수익',val-inv.q*inv.p,m-1)}
+  $('stPct').textContent=pctTxt(m-1);$('stPct').className=cur>=0?'up':'dn';$('stVal').textContent=`${fmt(inv.q)}주 · 매수가 ${fmt(inv.p)} → 지금 ${fmt(Math.round(inv.p*m))} · 평가 ${fmt(val)} 코인`;$('bSell').textContent=`매도 ${fmt(val)} 코인`;setPnl('지금 팔면 수익',val-inv.cost,val/inv.cost-1)}
  svg.setAttribute('viewBox',`0 0 ${W2} ${H2}`);svg.innerHTML=g}
 const stRo=new ResizeObserver(()=>drawSt());stRo.observe($('stFig'));
-function costTxt(){const c=COMP.find(x=>x.id===stSel),pr=sprice(c),q=Math.floor(+$('samt').value||0),mx=Math.floor(save.coins/pr);$('scost').textContent=`1주 ${fmt(pr)} 코인 · ${fmt(Math.max(0,q))}주면 ${fmt(Math.max(0,q)*pr)} 코인 · 최대 ${fmt(mx)}주까지 살 수 있다`}
-function renderStk(){const c=COMP.find(x=>x.id===stSel),pr=sprice(c),mx=Math.floor(save.coins/pr);
+function costTxt(){const c=COMP.find(x=>x.id===stSel),pr=sprice(c),q=Math.floor(+$('samt').value||0),mx=bmax(pr);$('scost').textContent=`1주 ${fmt(pr)} 코인 + 수수료 3% · ${fmt(Math.max(0,q))}주면 ${fmt(bcost(pr,Math.max(0,q)))} 코인 · 최대 ${fmt(mx)}주까지 살 수 있다`}
+function renderStk(){const c=COMP.find(x=>x.id===stSel),pr=sprice(c),mx=bmax(pr);
  $('cos').innerHTML=COMP.map(x=>{return `<button class="co${x.id===stSel?' on':''}" data-co="${x.id}" ${inv?'disabled':''}><span class="cn"><i style="background:${x.c}"></i>${x.n}</span><span class="cs">${x.s} &nbsp; 변동 ${x.rk}</span><span class="cp">1주 <b>${fmt(sprice(x))}</b> 코인</span></button>`}).join('');
  if(!inv){$('stName').textContent=c.n;$('stSub').textContent=`${c.s} 회사 · 1주 ${fmt(pr)} 코인 · 변동 ${c.rk}`;$('stPct').textContent='0.0%';$('stPct').className='';$('stVal').textContent='매수하면 15초 동안 주가가 움직인다';$('bSell').textContent='매도';if(!stHist.length)setPnl('내 수익',null)}
  const a=$('samt'),v=Math.floor(+a.value||0);a.max=Math.max(1,mx);if(!inv&&(v<1||v>mx))a.value=mx?Math.max(1,Math.min(10,mx)):'';
@@ -186,12 +177,12 @@ function renderStk(){const c=COMP.find(x=>x.id===stSel),pr=sprice(c),mx=Math.flo
  $('shist').innerHTML=stHist.map(h=>`<i class="${h.g>=0?'w':'l'}">${h.n} ${h.g>=0?'+':''}${fmt(h.g)}</i>`).join('');
  costTxt();drawSt();coinsUI();checkBroke()}
 $('cos').addEventListener('click',e=>{const b=e.target.closest('[data-co]');if(!b||inv)return;stSel=b.dataset.co;$('stMsg').textContent='';renderStk()});
-$('sq').addEventListener('click',e=>{const b=e.target.closest('[data-q]');if(!b||inv)return;const mx=Math.floor(save.coins/sprice(COMP.find(x=>x.id===stSel))),q=b.dataset.q;if(mx<1)return;$('samt').value=q==='max'?mx:q==='half'?Math.max(1,Math.floor(mx/2)):Math.min(mx,+q);costTxt()});
+$('sq').addEventListener('click',e=>{const b=e.target.closest('[data-q]');if(!b||inv)return;const mx=bmax(sprice(COMP.find(x=>x.id===stSel))),q=b.dataset.q;if(mx<1)return;$('samt').value=q==='max'?mx:q==='half'?Math.max(1,Math.floor(mx/2)):Math.min(mx,+q);costTxt()});
 $('samt').addEventListener('input',costTxt);
-$('bInv').onclick=()=>{if(inv){if(inv.wait)stHold();return}const c=COMP.find(x=>x.id===stSel),pr=sprice(c),q=Math.floor(+$('samt').value||0),m=$('stMsg'),cost=q*pr;
- if(q<1||cost>save.coins){m.className='msg no';m.textContent=`살 수 있는 수량은 1주부터 ${fmt(Math.floor(save.coins/pr))}주까지야`;return}
+$('bInv').onclick=()=>{if(inv){if(inv.wait)stHold();return}const c=COMP.find(x=>x.id===stSel),pr=sprice(c),q=Math.floor(+$('samt').value||0),m=$('stMsg'),cost=bcost(pr,q);
+ if(q<1||cost>save.coins){m.className='msg no';m.textContent=`살 수 있는 수량은 1주부터 ${fmt(bmax(pr))}주까지야`;return}
  const pth=stPath(c);au();SFX.tick();bgmDuck(1);save.coins-=cost;save.pend={id:c.id,q,p:pr,lr:pth.lr};store();
- inv={c,q,p:pr,pts:pth.pts,t0:performance.now()};m.className='msg wait';m.textContent=`${c.n} ${fmt(q)}주 매수 (${fmt(cost)} 코인) 5초와 10초에 팔지 말지 고를 수 있다`;renderStk();setPnl('지금 팔면 수익',0,0);try{$('stBox').scrollIntoView({behavior:'smooth',block:'nearest'})}catch(e){}
+ inv={c,q,p:pr,cost,pts:pth.pts,t0:performance.now()};m.className='msg wait';m.textContent=`${c.n} ${fmt(q)}주 매수 (${fmt(cost)} 코인 · 수수료 포함) 5초와 10초에 팔지 말지 고를 수 있다`;renderStk();setPnl('지금 팔면 수익',0,0);try{$('stBox').scrollIntoView({behavior:'smooth',block:'nearest'})}catch(e){}
  const tick=()=>{if(!inv)return;
   if(!inv.wait){const e0=performance.now()-inv.t0;for(const cp of [5000,10000])if(e0>=cp&&!inv['c'+cp]){inv['c'+cp]=1;inv.wait=1;inv.pz=inv.t0+cp;SFX.tick();const ms=$('stMsg');ms.className='msg wait';ms.textContent=`${cp/1000}초! 지금 매도할까 계속 보유할까?`;stBtns();break}}
   drawSt();if(inv.wait){requestAnimationFrame(tick);return}const el=stEl(),k=Math.min(1,el/STDUR),n=Math.floor(k*STN),rem=Math.ceil((STDUR-el)/1000);
@@ -199,11 +190,11 @@ $('bInv').onclick=()=>{if(inv){if(inv.wait)stHold();return}const c=COMP.find(x=>
   if(el<STDUR)requestAnimationFrame(tick);else settle(false)};requestAnimationFrame(tick)};
 $('bSell').onclick=()=>{if(inv&&inv.wait)settle(true)};
 function stHold(){inv.t0+=performance.now()-inv.pz;inv.wait=0;const ms=$('stMsg');ms.className='msg wait';ms.textContent=inv.c10000?'계속 보유! 15초에 자동으로 팔린다':'계속 보유! 10초에 한 번 더 고를 수 있다';stBtns()}
-function settle(early){const I=inv,lr=early?curLR():I.pts[STN],m=Math.exp(lr),back=Math.round(I.q*I.p*m),g=back-I.q*I.p;g>=0?SFX.cash():SFX.down();bgmDuck(0);
+function settle(early){const I=inv,lr=early?curLR():I.pts[STN],m=Math.exp(lr),back=Math.round(I.q*I.p*m),g=back-I.cost;g>=0?SFX.cash():SFX.down();bgmDuck(0);
  save.coins+=back;save.pend=null;store();
  drawSt();inv=null;stHist.unshift({n:I.c.n,g});stHist=stHist.slice(0,10);
  const ms=$('stMsg');ms.className='msg '+(g>=0?'ok':'no');ms.textContent=`${early?'매도':'자동 매도'} ${I.c.n} ${fmt(I.q)}주 ${pctTxt(m-1)} · ${fmt(back)} 코인을 받았다 (${g>=0?'+':''}${fmt(g)})`;
- renderStk();$('stPct').textContent=pctTxt(m-1);$('stPct').className=lr>=0?'up':'dn';$('stVal').textContent=`${fmt(I.q)}주 · 매수가 ${fmt(I.p)} → 매도가 ${fmt(Math.round(I.p*m))}`;setPnl('이번 거래 수익',g,m-1)}
+ renderStk();$('stPct').textContent=pctTxt(m-1);$('stPct').className=lr>=0?'up':'dn';$('stVal').textContent=`${fmt(I.q)}주 · 매수가 ${fmt(I.p)} → 매도가 ${fmt(Math.round(I.p*m))}`;setPnl('이번 거래 수익',g,back/I.cost-1)}
 $('bStk').onclick=()=>{$('stMsg').textContent='';show('stk')};$('bBack3').onclick=()=>{if(!inv)show('home')};
 $('bBet').onclick=()=>{$('bmsg').textContent='';show('bet')};$('bBack2').onclick=()=>{if(!betBusy)show('home')};
 $('bStart').onclick=()=>startGame();$('bTest').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b)startGame(b.dataset.t)});

@@ -169,7 +169,7 @@ async function pvEnter(code,meta){const cur=await NET.get('rooms/'+code+'/meta')
 
 /* ---------- 대전 시작 ---------- */
 function pvpStart(role,code,meta){meta=sanMeta(meta);delete $('dlg').dataset.lock;$('dlg').hidden=true;autoFill();
- PVP={role,code,hn:meta.hn,gn:meta.gn,gl:meta.gl,hl:meta.hl,in:{},last:{sh:0,su:0,sc:0,ps:0,th:0,hs:0,ac:0,bd:0},cnt:{sh:0,su:0,sc:0,ps:0,th:0,hs:0,ac:0,bd:0},cg:0,buf:[],sendT:0,lastIn:'',bn:-1,sc:[0,0],owner:-1,done:false};
+ PVP={role,code,hn:meta.hn,gn:meta.gn,gl:meta.gl,hl:meta.hl,in:{},last:{sh:0,su:0,sc:0,ps:0,th:0,hs:0,ac:0,bd:0},cnt:{sh:0,su:0,sc:0,ps:0,th:0,hs:0,ac:0,bd:0},cg:0,buf:[],sendT:0,lastIn:'',bn:-1,sc:[0,0],owner:-1,done:false,rc:null,pr:null,prP:null};
  PVP.bet=meta.bet;if(PVP.bet){save.coins=Math.max(0,save.coins-PVP.bet);save.pvb=PVP.bet;store();coinsUI();cloudFlush()}
  au();crowdOn();gmOn();SFX.whistle(.5);diff=DIFF.hard;tnM=null;mEnd=MATCH;oppN=meta.gn;demo=false;score=[0,0];clock=0;lastClk='';spx=null;shake=0;spCd=0;rfCd=0;rf=null;acc=null;gHits=0;gBroken=false;rp=null;accCd=0;
  testLine=role==='guest'?meta.hl.map(o=>o&&{id:o.id,lv:o.lv,ev:o.ev,sk:o.sk}):null;
@@ -178,7 +178,7 @@ function pvpStart(role,code,meta){meta=sanMeta(meta);delete $('dlg').dataset.loc
  mk();players.filter(q=>q.t===0).forEach((q,i)=>{const o=meta.hl[i];if(o)q.hn=o.nm});players.filter(q=>q.t===1).forEach((q,i)=>{const o=meta.gl[i];if(o)q.hlv=o.lv});kickoff(0);state='play';ov.hidden=true;banner(PVP.bet?`킥오프 · ${fmt(PVP.bet)} 코인 내기`:'킥오프',PVP.bet?1.6:1);hud();
  if(role==='host'){offs.push(NET.on('rooms/'+code+'/i',v=>{if(v&&PVP)PVP.in=v}));
   offs.push(NET.on('rooms/'+code+'/meta/gq',v=>{if(v&&PVP&&!PVP.done&&state!=='end'){banner(PVP.gn+' 나감',1.5);pvpEnd(true)}}))}
- else{human=null;offs.push(NET.on('rooms/'+code+'/s',v=>{if(v&&PVP)PVP.buf.push({r:performance.now(),s:v});if(PVP&&PVP.buf.length>12)PVP.buf.shift()}))}}
+ else{human=null;offs.push(NET.on('rooms/'+code+'/s',v=>{if(!v||!PVP)return;const B=PVP.buf,lt=B.length?B[B.length-1].s.ts:-1;if(!(+v.ts>lt))return;B.push({r:performance.now(),s:v});if(B.length>24)B.shift()}))}}
 
 /* ---------- 호스트: 상태 보내기 / 게스트: 입력 보내기와 화면 맞추기 ---------- */
 const r1=v=>Math.round(v*10)/10,idx=p=>p?players.indexOf(p):-1;
@@ -193,6 +193,7 @@ function fxEnc(v,d){if(v===null||v===undefined)return null;if(typeof v==='number
 function fxDec(v,prev){if(v===null||typeof v!=='object')return v;if(v['@']!==undefined)return players[v['@']]||null;if(v['@b'])return ball;if(Array.isArray(v))return v.map(x=>fxDec(x));const o={};for(const k in v){if(k==='_age'){o.t0=performance.now()-v._age;continue}o[k]=fxDec(v[k])}
  if(prev&&typeof prev==='object'){for(const k of FXSKIP)if(prev[k]!==undefined&&o[k]===undefined)o[k]=prev[k]}return o}
 function fxSnap(){const f={};for(const k of FXK){const v=fxGet(k);if(v)f[k]=fxEnc(v,0)}return f}
+const PVDELAY=110,PFL=L+6,PFR=R-6,PFT=T+6,PFB=B-6;
 function snap(){const a=[];for(const p of players)a.push(r1(p.x),r1(p.y),r1(p.fx),r1(p.fy),r1(p.ph%100),r1(p.st),p.dash>0?1:0,p.dv?1:0,p.down>0?1:0,p.zz?1:0);
  return{ts:Math.round(performance.now()),st:state,c:r1(clock),sc:score,b:[r1(ball.x),r1(ball.y),r1(ball.vx),r1(ball.vy),r1(ball.rot||0),Math.round((ball.cv||0)*100)/100,idx(ball.owner)],p:a,h1:idx(human),h2:idx(human2),bt:bannerTxt,bm:bannerMax,bn:bannerSeq,tt:ttStack,fx:fxSnap(),sk:r1(shake),gh:gHits,gb:gBroken?1:0}}
 pvpSend=k=>{if(!PVP)return;PVP.cnt[k]++;PVP.sendT=Math.min(PVP.sendT,.9)}
@@ -202,16 +203,25 @@ pvpHook=dt=>{if(!PVP||!room)return;const P=PVP;
  let ix=(keys.r?1:0)-(keys.l?1:0)+joy.x,iy=(keys.d?1:0)-(keys.u?1:0)+joy.y;const I={ix:r1(ix),iy:r1(iy),run:(keys.run||runArm)?1:0,auto:autoDef()?1:0,cg:r1(P.cg||charge),...P.cnt},js=JSON.stringify(I);
  P.sendT-=dt;if(js!==P.lastIn&&P.sendT<=.95||P.sendT<=0){P.lastIn=js;P.sendT=1;NET.set('rooms/'+P.code+'/i',I).catch(()=>{})}
  if(charging)charge=Math.min(1,charge+dt*1.3);
- /* 받은 상태를 100ms 늦게 보간해서 그린다 */
- const B=P.buf;if(!B.length)return;const rt=performance.now()-110;let a=B[0],b=B[B.length-1];for(let i=0;i<B.length-1;i++)if(B[i].r<=rt&&B[i+1].r>=rt){a=B[i];b=B[i+1];break}
- const k=b.r>a.r?clamp((rt-a.r)/(b.r-a.r),0,1):1,S=b.s,SA=a.s,L2=(x,y)=>x+(y-x)*k;
+ /* 받은 상태를 조금 늦게 보간해서 그린다.
+    기준은 스냅샷이 도착한 시각이 아니라 방장이 찍어 보낸 시각(ts)이다. 파이어베이스는 게임용 통신이
+    아니라서 스냅샷이 몰려 왔다가 한참 끊긴다 (실측: 흔들림 평균 26ms 최대 161ms 도착간격 최대 229ms).
+    도착 시각으로 그리면 그 흔들림이 그대로 화면 떨림이 된다.
+    그려줄 시각(rc)은 실제 시간만큼 꾸준히 흐르게 두고 (가장 새 스냅샷 - PVDELAY) 쪽으로 살살 당긴다.
+    그래서 스냅샷이 늦게 와도 튀지 않고 가장 새 것에서 잠깐 멈춰 기다린다 */
+ const B=P.buf;if(!B.length)return;const nwT=B[B.length-1].s.ts,owT=B[0].s.ts;
+ if(P.rc==null||P.rc<owT-500||P.rc>nwT+500)P.rc=nwT-PVDELAY;
+ else{P.rc+=dt*1000;P.rc+=(nwT-PVDELAY-P.rc)*Math.min(1,dt*2);if(P.rc>nwT)P.rc=nwT;if(P.rc<owT)P.rc=owT}
+ const rt=P.rc;let a=B[B.length-1],b=a;
+ for(let i=0;i<B.length-1;i++)if(B[i].s.ts<=rt&&B[i+1].s.ts>=rt){a=B[i];b=B[i+1];break}
+ const k=b.s.ts>a.s.ts?clamp((rt-a.s.ts)/(b.s.ts-a.s.ts),0,1):1,S=b.s,SA=a.s,L2=(x,y)=>x+(y-x)*k;
  for(let i=0;i<players.length;i++){const p=players[i],o=i*10;if(!S.p||S.p.length<o+10)continue;p.x=L2(SA.p[o],S.p[o]);p.y=L2(SA.p[o+1],S.p[o+1]);p.fx=S.p[o+2];p.fy=S.p[o+3];p.ph=S.p[o+4];p.st=S.p[o+5];p.dash=S.p[o+6]?.1:0;p.dv=S.p[o+7]?1:0;p.down=S.p[o+8]?.1:0;p.zz=!!S.p[o+9];p.rested=p.rested||p.zz}
  ball.x=L2(SA.b[0],S.b[0]);ball.y=L2(SA.b[1],S.b[1]);ball.vx=S.b[2];ball.vy=S.b[3];ball.rot=S.b[4];ball.cv=S.b[5];
  const ow=players[S.b[6]]||null;if(ow!==ball.owner){const was=ball.owner;if(was&&ow&&was.t!==ow.t)SFX.tackle();else if(was&&!ow&&Math.hypot(ball.vx,ball.vy)>200)sKick(Math.hypot(ball.vx,ball.vy),was.t);ball.owner=ow}
  human=players[S.h2]||null;state=S.st==='end'?'end':S.st;clock=S.c;ttStack=S.tt||[0,0];
  if(S.sc[0]!==P.sc[0]||S.sc[1]!==P.sc[1]){const t=S.sc[0]!==P.sc[0]?0:1;P.sc=[S.sc[0],S.sc[1]];score=[S.sc[0],S.sc[1]];SFX.goal(t)}
  if(S.bn!==P.bn){P.bn=S.bn;banner(S.bt,S.bm||1.5)}if(bannerT>0)bannerT-=dt;
- if(b.r!==P.fxR){P.fxR=b.r;const F=S.fx||{},was={spx,rf,acc,bind,rw};
+ if(S.ts!==P.fxR){P.fxR=S.ts;const F=S.fx||{},was={spx,rf,acc,bind,rw};
   spx=F.spx?fxDec(F.spx,spx):null;rf=F.rf?fxDec(F.rf,rf):null;acc=F.acc?fxDec(F.acc,acc):null;bind=F.bind?fxDec(F.bind,bind):null;rw=F.rw?fxDec(F.rw,rw):null;rwOut=F.rwOut?fxDec(F.rwOut,rwOut):null;ttMsg=F.ttMsg?fxDec(F.ttMsg,ttMsg):null;
   shake=S.sk||0;gHits=S.gh||0;gBroken=!!S.gb;
   try{if(spx&&!was.spx)SFX.freeze();if(rf&&!was.rf)SFX.think();if(acc&&!was.acc){SFX.bass();SFX.choir()}if(rw&&!was.rw)rwSnd()}catch(e){}}
@@ -222,6 +232,28 @@ pvpHook=dt=>{if(!PVP||!room)return;const P=PVP;
   if(spx.hit)spParts(spx,dt)}
  if(rwOut&&!rwOut.sp)rwOut.sp=rwSp();
  if(acc&&acc.phase==='intro'){try{if(acc.t>=1.95&&!P.ast){P.ast=1;SFX.sting();msBoom()}if(acc.t>=2.05&&!P.avo){P.avo=1;msVoice()}}catch(e){}}else{P.ast=P.avo=0}
+ /* 내 선수는 내 입력으로 먼저 움직이고 서버가 준 위치로 천천히 당겨온다 (예측).
+    이게 없으면 키를 눌러도 입력이 방장에 갔다가 (실측 한쪽 지연 중간값 91ms) 결과가 돌아오고
+    보간 지연까지 더해져서 0.3초쯤 뒤에 움직인다. 참가자가 렉이라고 느끼는 주된 이유가 이거다.
+    연출 중이거나 쓰러졌거나 묶인 동안은 예측을 끄고 서버 위치를 그대로 쓴다 */
+ const me=human;
+ if(me&&state==='play'&&!spx&&!rf&&!rw&&!bind&&!acc&&!(me.down>0)){
+  if(!P.pr||P.prP!==me){P.pr={x:me.x,y:me.y};P.prP=me}
+  else{me.x=P.pr.x;me.y=P.pr.y;
+   let nx=ix,ny=iy,nm=Math.hypot(nx,ny);if(nm>1){nx/=nm;ny/=nm;nm=1}
+   humanUpd(me,dt,nx,ny,nm,{auto:autoDef(),run:!!(keys.run||runArm),chg:charging});
+   P.pr.x=clamp(me.x+me.vx*dt,PFL,PFR);P.pr.y=clamp(me.y+me.vy*dt,PFT,PFB);
+   /* 맞춰볼 기준은 가장 새로 받은 스냅샷이다. 화면에 그리는 보간 위치는 그보다 110ms 더 과거라
+      그걸 기준으로 당기면 질주 속도가 깎인다 (실측 179/185 대 185/185).
+      선수를 바꾼 직후라 번호가 다르면 건드리지 않는다.
+      지연 때문에 생기는 작은 차이는 그냥 두고 많이 벌어졌을 때만 당겨온다.
+      완전히 어긋났으면 바로 맞춘다 (태클 충돌 속박 같은 경우) */
+   const NS=B[B.length-1].s,io=NS.h2===S.h2?S.h2*10:-1;
+   if(io>=0&&NS.p&&NS.p.length>io+1){const ex=NS.p[io]-P.pr.x,ey=NS.p[io+1]-P.pr.y,er=Math.hypot(ex,ey);
+    if(er>110){P.pr.x=NS.p[io];P.pr.y=NS.p[io+1]}
+    else if(er>25){const kk=Math.min(1,dt*6);P.pr.x+=ex*kk;P.pr.y+=ey*kk}}
+   me.x=P.pr.x;me.y=P.pr.y}}
+ else{P.pr=null;P.prP=null}
  hud()};
 
 /* ---------- 경기 끝 / 나가기 ---------- */

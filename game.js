@@ -2,6 +2,7 @@
    직접 고치지 말 것. 고칠 곳은 js 폴더 안의 파일이고, 고친 뒤 build.ps1 을 다시 돌린다.
    전체를 함수로 감싸서 게임 내부 변수와 함수가 페이지 바깥에 드러나지 않게 한다. */
 (function(){
+const KNBUILD='1204-1603';
 /* 킥오프 나이트 · 기본 데이터와 저장
    화면 상수 · 난이도 · 선수 카탈로그 · 등급과 스킬 데이터 · 저장 불러오기 · 능력치와 강화 비용 · 이적 시장 생성 */
 const $=id=>document.getElementById(id);
@@ -1239,6 +1240,8 @@ $('bTn').onclick=()=>show('tn');$('bBack4').onclick=()=>show('home');
 $('bTnGo').onclick=()=>{const Tn=save.tn;if(Tn&&Tn.st==='champ'&&Tn.pz===1){tnWheel();return}if(Tn&&Tn.st==='on'){startGame(null,true);return}if(save.coins<TNFEE)return;save.coins-=TNFEE;
  save.tn={st:'on',r:0,teams:['블루 웨이브',...TNN.slice().sort(()=>Math.random()-.5).slice(0,7)],w:[[],[],[]]};store();au();SFX.tick();renderTn()};
 updRk();autoFill();show('home');
+/* 빌드 번호를 홈 화면에 띄운다. 값은 build.ps1 이 넣는다 */
+try{$('knver').textContent='빌드 '+KNBUILD}catch(e){}
 let last=performance.now();
 function frame(t){padTick();const dt=Math.min(.033,(t-last)/1000);last=t;step(dt);if(pvpHook)pvpHook(dt);draw();requestAnimationFrame(frame)}
 requestAnimationFrame(frame);

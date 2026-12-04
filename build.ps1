@@ -32,6 +32,9 @@ $parts.Add('/* 이 파일은 build.ps1 이 js 폴더의 파일을 합쳐서 자�
 $parts.Add('   직접 고치지 말 것. 고칠 곳은 js 폴더 안의 파일이고, 고친 뒤 build.ps1 을 다시 돌린다.')
 $parts.Add('   전체를 함수로 감싸서 게임 내부 변수와 함수가 페이지 바깥에 드러나지 않게 한다. */')
 $parts.Add('(function(){')
+# 빌드 번호. 홈 화면 맨 아래에 작게 띄워서 지금 보고 있는 파일이 최신인지 바로 알 수 있게 한다.
+# 깃허브 페이지가 game.js 를 10분 캐시해서 고친 것이 바로 안 보일 때가 있는데 그걸 구별하려고 넣었다.
+$parts.Add(("const KNBUILD='" + (Get-Date -Format 'MMdd-HHmm') + "';"))
 
 foreach ($f in $files) {
   $text = [System.IO.File]::ReadAllText($f.FullName, [System.Text.Encoding]::UTF8)

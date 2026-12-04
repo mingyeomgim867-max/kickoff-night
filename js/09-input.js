@@ -78,6 +78,8 @@ $('bTn').onclick=()=>show('tn');$('bBack4').onclick=()=>show('home');
 $('bTnGo').onclick=()=>{const Tn=save.tn;if(Tn&&Tn.st==='champ'&&Tn.pz===1){tnWheel();return}if(Tn&&Tn.st==='on'){startGame(null,true);return}if(save.coins<TNFEE)return;save.coins-=TNFEE;
  save.tn={st:'on',r:0,teams:['블루 웨이브',...TNN.slice().sort(()=>Math.random()-.5).slice(0,7)],w:[[],[],[]]};store();au();SFX.tick();renderTn()};
 updRk();autoFill();show('home');
+/* 빌드 번호를 홈 화면에 띄운다. 값은 build.ps1 이 넣는다 */
+try{$('knver').textContent='빌드 '+KNBUILD}catch(e){}
 let last=performance.now();
 function frame(t){padTick();const dt=Math.min(.033,(t-last)/1000);last=t;step(dt);if(pvpHook)pvpHook(dt);draw();requestAnimationFrame(frame)}
 requestAnimationFrame(frame);

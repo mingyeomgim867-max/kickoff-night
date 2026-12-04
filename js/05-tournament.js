@@ -86,6 +86,8 @@ function evoDraw(now){const R=evoRun;if(!R)return;const t=(now-R.t0)/1000,x=R.x,
  requestAnimationFrame(evoDraw)}
 /* 박영진 휴식 버퍼: 골대 옆에서 쉬면서 5초마다 팀 전체에 쌓이는 텐텐 버프를 주고 실점 한 번을 시간 되돌리기로 취소한다 */
 let ttStack=[0,0],rwUsed=[0,0],rwH=[],rw=null,rwOut=null;
+/* 반짝이 240개도 보기용이라 네트워크로 보내지 않고 각자 기기에서 만든다 */
+function rwSp(){return Array.from({length:240},()=>({x:Math.random()*W,y:Math.random()*H,s:2+Math.random()*7,d:Math.random()*.5,ph:Math.random()*6.3}))}
 function drawRwOut(){const u=(performance.now()-rwOut.t0)/1000;if(u>1.3){rwOut=null;return}ctx.save();const fl=Math.max(0,.85-u*1.6);if(fl>0){ctx.fillStyle=`rgba(255,255,255,${fl})`;ctx.fillRect(0,0,W,H)}
  for(const q of rwOut.sp){const k=u-q.d;if(k<0||k>.8)continue;const a=Math.sin(k/.8*Math.PI)*(.6+.4*Math.sin(q.ph+u*20)),s2=q.s*(.6+k);ctx.fillStyle=`rgba(255,255,255,${a})`;ctx.beginPath();ctx.moveTo(q.x,q.y-s2*2);ctx.lineTo(q.x+s2*.3,q.y-s2*.3);ctx.lineTo(q.x+s2*2,q.y);ctx.lineTo(q.x+s2*.3,q.y+s2*.3);ctx.lineTo(q.x,q.y+s2*2);ctx.lineTo(q.x-s2*.3,q.y+s2*.3);ctx.lineTo(q.x-s2*2,q.y);ctx.lineTo(q.x-s2*.3,q.y-s2*.3);ctx.closePath();ctx.fill();ctx.fillStyle=`rgba(200,225,255,${a*.35})`;ctx.beginPath();ctx.arc(q.x,q.y,s2*1.6,0,7);ctx.fill()}ctx.restore()}const TTMAX=20;
 function isTT(p){return !!p&&(p.oid==='pyj'||p.hid==='pyj')}
@@ -120,7 +122,7 @@ function rwSnd(){if(!AC||!sndOn)return;holyBell(392,0,.16);holyBell(523.3,1,.13)
  [523.3,659.3,784,1046.5,1318.5].forEach((f,k)=>{holyV(f,2.9,1.8,.035);tone(f*2,1.2,'sine',.03,null,3+k*.06)});for(let i=0;i<14;i++)tone(1800+Math.random()*2200,.35,'sine',.025,null,2.95+i*.05);noise(1.2,.08,6000,.5,'highpass',3)}
 function stepRewind(dt){const F=rw;F.t+=dt;const n=F.h.length,k=Math.min(1,F.t/F.dur),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2,s0=F.h[Math.max(0,Math.round((1-e)*(n-1)))];
  players.forEach((p,i)=>{p.x=s0.p[i*2];p.y=s0.p[i*2+1];p.vx=p.vy=0});ball.x=s0.b[0];ball.y=s0.b[1];ball.vx=ball.vy=0;clock=Math.max(0,F.c0-e*2.5);hud();
- if(F.t>=F.dur+.4){rw=null;rwOut={t0:performance.now(),sp:Array.from({length:240},()=>({x:Math.random()*W,y:Math.random()*H,s:2+Math.random()*7,d:Math.random()*.5,ph:Math.random()*6.3}))};kickoff(F.team);state='play';banner((isOpp(F.team)?'상대 ':'')+ttName()+'의 시간 되돌리기! 골 취소',1.8)}}
+ if(F.t>=F.dur+.4){rw=null;rwOut={t0:performance.now(),sp:rwSp()};kickoff(F.team);state='play';banner((isOpp(F.team)?'상대 ':'')+ttName()+'의 시간 되돌리기! 골 취소',1.8)}}
 function drawRewind(){const F=rw,u=F.t,tt=performance.now()/1000,D=F.dur,fx=F.fx||(F.fx={sp:[],bu:[],nb:0});ctx.save();
  const vg=ctx.createRadialGradient(CX,CY,80,CX,CY,W*.7);vg.addColorStop(0,'rgba(60,90,170,.18)');vg.addColorStop(1,'rgba(8,14,40,.6)');ctx.fillStyle=vg;ctx.fillRect(0,0,W,H);
  ctx.fillStyle='rgba(220,235,255,.06)';for(let y=(tt*300)%12;y<H;y+=12)ctx.fillRect(0,y,W,2);

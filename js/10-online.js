@@ -169,10 +169,14 @@ function pvpStart(role,code,meta){meta=sanMeta(meta);delete $('dlg').dataset.loc
 const r1=v=>Math.round(v*10)/10,idx=p=>p?players.indexOf(p):-1;
 /* 스킬 연출 상태도 같이 보낸다: 선수와 공은 번호로 바꾸고 시각은 경과 시간으로 바꾼다 */
 const FXK=['spx','rf','acc','bind','rw','rwOut','ttMsg'],fxGet=k=>({spx,rf,acc,bind,rw,rwOut,ttMsg})[k];
+/* 연출용 입자와 궤적은 보내지 않는다. 최주원 특별슛만 해도 입자가 수백 개라
+   1초에 15번씩 보내면 참가자 쪽 화면이 통째로 멈춘다. 보기용일 뿐이라
+   받는 쪽에서 똑같은 방식으로 직접 만들어 쓴다 */
+const FXSKIP=['h','fx','orb','pc','sk','sp','_bst'];
 function fxEnc(v,d){if(v===null||v===undefined)return null;if(typeof v==='number')return Math.round(v*100)/100;if(typeof v!=='object')return v;if(d>6)return null;const pi=players.indexOf(v);if(pi>=0)return{'@':pi};if(v===ball)return{'@b':1};
- if(Array.isArray(v))return v.map(x=>fxEnc(x,d+1));const o={};for(const k in v){if(k==='h'||k==='fx')continue;if(k==='t0'){o._age=Math.round(performance.now()-v.t0);continue}o[k]=fxEnc(v[k],d+1)}return o}
+ if(Array.isArray(v))return v.map(x=>fxEnc(x,d+1));const o={};for(const k in v){if(FXSKIP.includes(k))continue;if(k==='t0'){o._age=Math.round(performance.now()-v.t0);continue}o[k]=fxEnc(v[k],d+1)}return o}
 function fxDec(v,prev){if(v===null||typeof v!=='object')return v;if(v['@']!==undefined)return players[v['@']]||null;if(v['@b'])return ball;if(Array.isArray(v))return v.map(x=>fxDec(x));const o={};for(const k in v){if(k==='_age'){o.t0=performance.now()-v._age;continue}o[k]=fxDec(v[k])}
- if(prev&&typeof prev==='object'){for(const k of ['fx','h','trail'])if(prev[k]!==undefined&&o[k]===undefined)o[k]=prev[k]}return o}
+ if(prev&&typeof prev==='object'){for(const k of FXSKIP)if(prev[k]!==undefined&&o[k]===undefined)o[k]=prev[k]}return o}
 function fxSnap(){const f={};for(const k of FXK){const v=fxGet(k);if(v)f[k]=fxEnc(v,0)}return f}
 function snap(){const a=[];for(const p of players)a.push(r1(p.x),r1(p.y),r1(p.fx),r1(p.fy),r1(p.ph%100),r1(p.st),p.dash>0?1:0,p.dv?1:0,p.down>0?1:0,p.zz?1:0);
  return{ts:Math.round(performance.now()),st:state,c:r1(clock),sc:score,b:[r1(ball.x),r1(ball.y),r1(ball.vx),r1(ball.vy),r1(ball.rot||0),Math.round((ball.cv||0)*100)/100,idx(ball.owner)],p:a,h1:idx(human),h2:idx(human2),bt:bannerTxt,bm:bannerMax,bn:bannerSeq,tt:ttStack,fx:fxSnap(),sk:r1(shake),gh:gHits,gb:gBroken?1:0}}
@@ -197,6 +201,11 @@ pvpHook=dt=>{if(!PVP||!room)return;const P=PVP;
   shake=S.sk||0;gHits=S.gh||0;gBroken=!!S.gb;
   try{if(spx&&!was.spx)SFX.freeze();if(rf&&!was.rf)SFX.think();if(acc&&!was.acc){SFX.bass();SFX.choir()}if(rw&&!was.rw)rwSnd()}catch(e){}}
  else{for(const o of [spx,rf,bind,rw])if(o&&typeof o.t==='number')o.t+=dt;if(acc&&typeof acc.t==='number')acc.t+=dt}
+ /* 입자는 받지 않으므로 여기서 만들고 여기서 움직인다 (보기용이라 호스트와 달라도 된다) */
+ if(spx){if(!spx.orb)spx.orb=spOrb();if(!spx.pc){spx.pc=[];spx.sk=[]}
+  if(spx.hit&&!spx._bst){spx._bst=1;spBurst(spx)}
+  if(spx.hit)spParts(spx,dt)}
+ if(rwOut&&!rwOut.sp)rwOut.sp=rwSp();
  if(acc&&acc.phase==='intro'){try{if(acc.t>=1.95&&!P.ast){P.ast=1;SFX.sting();msBoom()}if(acc.t>=2.05&&!P.avo){P.avo=1;msVoice()}}catch(e){}}else{P.ast=P.avo=0}
  hud()};
 

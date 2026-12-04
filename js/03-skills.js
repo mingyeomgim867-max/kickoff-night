@@ -10,21 +10,29 @@ function spChance(p){const lv=p.t?(p.hlv||0):(lineup().find(o=>o&&o.id===p.oid)|
 function trySpecial(){if(state!=='play'||demo||!human||ball.owner!==human||tierOf(human)!=='hidden'||spCd>0)return false;spCd=10-evOf(human);spMake(human,0);return true}
 function spMake(j,op){charging=false;SFX.freeze();state='special';ball.owner=null;ball.vx=ball.vy=0;ball.cv=0;
  const ch=spChance(j),ok=Math.random()*100<ch,ty=ok?CY:(Math.random()<.5?GT:GB);
- spx={t:0,j,op,bx:ball.x,by:ball.y,ch,ok,ty,hit:false,pc:[],sk:[],orb:Array.from({length:44},()=>({a:Math.random()*6.28,r:60+Math.random()*140,s:.6+Math.random()*1.2,z:1+Math.random()*2.5}))}}
-function stepSpecial(dt){const S=spx,G=S.op?L:R,dr=S.op?-1:1,tm=S.op?1:0;S.t+=dt;if(shake>0)shake=Math.max(0,shake-dt*.8);
- if(S.t>=1.7&&!S.hit){if(!S.wh){S.wh=1;SFX.whoosh()}const k=Math.min(1,(S.t-1.7)/.38),e=k*k;ball.x=S.bx+(G+dr*(S.ok?16:0)-S.bx)*e;ball.y=S.by+(S.ty-S.by)*e;ball.rot+=dt*60}
- if(S.t>=2.08&&!S.hit){S.hit=true;if(!S.op)gHits++;S.brk=!S.op&&gHits>=GBRK;
-  if(S.ok||S.brk){shake=S.brk?1:.7;if(S.brk)SFX.smash();else SFX.goal(tm);if(S.ok){score[tm]++;hud()}else{ball.x=G-dr*8;ball.y=S.ty;ball.vx=-dr*450;ball.vy=0}
-   if(S.brk){const seg=(x0,y0,x1,y1,n)=>{for(let i=0;i<n;i++){const f=(i+.5)/n,x=x0+(x1-x0)*f,y=y0+(y1-y0)*f,a=Math.atan2(y-CY,x-R+30)+(Math.random()-.5)*.8,v=260+Math.random()*520;
+ spx={t:0,j,op,bx:ball.x,by:ball.y,ch,ok,ty,hit:false,pc:[],sk:[],orb:spOrb()}}
+/* 연출용 입자는 그냥 보기용이라 온라인 대전에서 네트워크로 보내지 않는다.
+   보내면 한 번에 수백 개가 1초에 15번씩 오가서 참가자 화면이 멈춰버린다.
+   대신 양쪽 기기가 각자 똑같은 방식으로 만들어 쓴다 (어차피 무작위라 달라도 된다) */
+function spOrb(){return Array.from({length:44},()=>({a:Math.random()*6.28,r:60+Math.random()*140,s:.6+Math.random()*1.2,z:1+Math.random()*2.5}))}
+function spBurst(S){const G=S.op?L:R,dr=S.op?-1:1;S.pc=[];S.sk=[];
+ if(S.ok||S.brk){
+  if(S.brk){const seg=(x0,y0,x1,y1,n)=>{for(let i=0;i<n;i++){const f=(i+.5)/n,x=x0+(x1-x0)*f,y=y0+(y1-y0)*f,a=Math.atan2(y-CY,x-R+30)+(Math.random()-.5)*.8,v=260+Math.random()*520;
     S.pc.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,a:Math.atan2(y1-y0,x1-x0),va:(Math.random()-.5)*18,l:(Math.hypot(x1-x0,y1-y0)/n)*.9,w:4,c:'#fff'})}};
    seg(R,GT,R+30,GT,3);seg(R,GB,R+30,GB,3);seg(R+30,GT,R+30,GB,7);
    for(let i=0;i<22;i++){const a=(Math.random()-.5)*2.6,v=200+Math.random()*500;S.pc.push({x:R+4+Math.random()*26,y:GT+Math.random()*(GB-GT),vx:Math.cos(a)*v,vy:Math.sin(a)*v,a:Math.random()*6,va:(Math.random()-.5)*12,l:6+Math.random()*10,w:1.2,c:'rgba(255,255,255,.6)'})}}
-   for(let i=0;i<90;i++){const a=Math.random()*6.28,v=150+Math.random()*700;S.sk.push({x:G+dr*10,y:CY,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:.6+Math.random()*.9})}}
-  else{shake=.55;SFX.clang();ball.x=G-dr*8;ball.y=S.ty;const up=S.ty<CY?1:-1;ball.vx=-dr*(520+Math.random()*200);ball.vy=up*(120+Math.random()*220);ball.no=null;ball.noT=0;
-   for(let i=0;i<40;i++){const a=(S.op?0:Math.PI)+(Math.random()-.5)*2.4,v=120+Math.random()*420;S.sk.push({x:G,y:S.ty,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:.4+Math.random()*.6})}}}
+  for(let i=0;i<90;i++){const a=Math.random()*6.28,v=150+Math.random()*700;S.sk.push({x:G+dr*10,y:CY,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:.6+Math.random()*.9})}}
+ else{for(let i=0;i<40;i++){const a=(S.op?0:Math.PI)+(Math.random()-.5)*2.4,v=120+Math.random()*420;S.sk.push({x:G,y:S.ty,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:.4+Math.random()*.6})}}}
+function spParts(S,dt){for(const q of S.pc){q.x+=q.vx*dt;q.y+=q.vy*dt;q.vx*=Math.pow(.25,dt);q.vy*=Math.pow(.25,dt);q.a+=q.va*dt;q.va*=Math.pow(.4,dt)}
+ for(const q of S.sk){q.x+=q.vx*dt;q.y+=q.vy*dt;q.vx*=Math.pow(.2,dt);q.vy*=Math.pow(.2,dt);q.life-=dt}}
+function stepSpecial(dt){const S=spx,G=S.op?L:R,dr=S.op?-1:1,tm=S.op?1:0;S.t+=dt;if(shake>0)shake=Math.max(0,shake-dt*.8);
+ if(S.t>=1.7&&!S.hit){if(!S.wh){S.wh=1;SFX.whoosh()}const k=Math.min(1,(S.t-1.7)/.38),e=k*k;ball.x=S.bx+(G+dr*(S.ok?16:0)-S.bx)*e;ball.y=S.by+(S.ty-S.by)*e;ball.rot+=dt*60}
+ if(S.t>=2.08&&!S.hit){S.hit=true;if(!S.op)gHits++;S.brk=!S.op&&gHits>=GBRK;
+  if(S.ok||S.brk){shake=S.brk?1:.7;if(S.brk)SFX.smash();else SFX.goal(tm);if(S.ok){score[tm]++;hud()}else{ball.x=G-dr*8;ball.y=S.ty;ball.vx=-dr*450;ball.vy=0}}
+  else{shake=.55;SFX.clang();ball.x=G-dr*8;ball.y=S.ty;const up=S.ty<CY?1:-1;ball.vx=-dr*(520+Math.random()*200);ball.vy=up*(120+Math.random()*220);ball.no=null;ball.noT=0}
+  spBurst(S)}
  if(S.hit){if(S.ok)ball.x+=dr*900*dt;else{ball.x+=ball.vx*dt;ball.y=clamp(ball.y+ball.vy*dt,T+5,B-5);const f=Math.pow(.55,dt);ball.vx*=f;ball.vy*=f}
-  for(const q of S.pc){q.x+=q.vx*dt;q.y+=q.vy*dt;q.vx*=Math.pow(.25,dt);q.vy*=Math.pow(.25,dt);q.a+=q.va*dt;q.va*=Math.pow(.4,dt)}
-  for(const q of S.sk){q.x+=q.vx*dt;q.y+=q.vy*dt;q.vx*=Math.pow(.2,dt);q.vy*=Math.pow(.2,dt);q.life-=dt}}
+  spParts(S,dt)}
  const endT=S.brk?4.6:S.ok?3.6:3.3;if(S.t>=endT){const b=S.brk,o=S.ok;spx=null;shake=0;if(b){gBroken=true;rp={t:0,k:o?1:0,hm:0,bub:0};state='repair';SFX.whistle(.6)}else if(o){if(tryRewind(tm,1))return;kickoff(1-tm);state='play';banner(tm?oppN+' 골':'골!',1);if(tnM&&tnM.gg)finish()}else state='play'}}
 function drawSpecial(){const S=spx,t=S.t,j=S.j,jx=j.x,jy=j.y,u=t-2.08,G=S.op?L:R,dr=S.op?-1:1;
  const dk=!S.hit?Math.min(.78,t*2.4):Math.max(0,.78-u*(S.ok?.9:1.2));

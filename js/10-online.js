@@ -169,7 +169,7 @@ async function pvEnter(code,meta){const cur=await NET.get('rooms/'+code+'/meta')
 
 /* ---------- 대전 시작 ---------- */
 function pvpStart(role,code,meta){meta=sanMeta(meta);delete $('dlg').dataset.lock;$('dlg').hidden=true;autoFill();
- PVP={role,code,hn:meta.hn,gn:meta.gn,gl:meta.gl,hl:meta.hl,in:{},last:{sh:0,su:0,sc:0,ps:0,th:0,hs:0,ac:0,bd:0},cnt:{sh:0,su:0,sc:0,ps:0,th:0,hs:0,ac:0,bd:0},cg:0,buf:[],sendT:0,lastIn:'',bn:-1,sc:[0,0],owner:-1,done:false,rc:null,pr:null,prP:null};
+ PVP={role,code,hn:meta.hn,gn:meta.gn,gl:meta.gl,hl:meta.hl,in:{},last:{sh:0,su:0,sc:0,ps:0,th:0,hs:0,ac:0,bd:0},cnt:{sh:0,su:0,sc:0,ps:0,th:0,hs:0,ac:0,bd:0},cg:0,buf:[],sendT:0,lastIn:'',bn:-1,sc:[0,0],owner:-1,done:false,rc:null,pr:null,prP:null,bo:null};
  PVP.bet=meta.bet;if(PVP.bet){save.coins=Math.max(0,save.coins-PVP.bet);save.pvb=PVP.bet;store();coinsUI();cloudFlush()}
  au();crowdOn();gmOn();SFX.whistle(.5);diff=DIFF.hard;tnM=null;mEnd=MATCH;oppN=meta.gn;demo=false;score=[0,0];clock=0;lastClk='';spx=null;shake=0;spCd=0;rfCd=0;rf=null;acc=null;gHits=0;gBroken=false;rp=null;accCd=0;
  testLine=role==='guest'?meta.hl.map(o=>o&&{id:o.id,lv:o.lv,ev:o.ev,sk:o.sk}):null;
@@ -254,6 +254,14 @@ pvpHook=dt=>{if(!PVP||!room)return;const P=PVP;
     else if(er>25){const kk=Math.min(1,dt*6);P.pr.x+=ex*kk;P.pr.y+=ey*kk}}
    me.x=P.pr.x;me.y=P.pr.y}}
  else{P.pr=null;P.prP=null}
+ /* 내가 공을 가지고 있으면 공도 내 예측 위치에 붙여서 그린다.
+    내 선수는 예측이라 '지금'인데 공은 보간 때문에 0.2초쯤 과거라서, 안 붙이면 드리블할 때
+    공이 선수한테서 한참 뒤에 끌려온다. 붙이는 식은 방장 쪽과 같다 (owner 위치 + 바라보는 방향 x 14).
+    공을 잃는 순간 공이 툭 튀지 않게 그 차이를 서서히 0으로 줄인다 (절반 0.13초 완전히 0.7초).
+    dt*5 로 줄이면 한 프레임에 더해지는 이동이 최대 3.1px 인데 정상 이동량과 같아서 눈에 안 띈다 */
+ if(me&&P.pr&&ball.owner===me)P.bo={x:me.x+me.fx*14-ball.x,y:me.y+me.fy*14-ball.y};
+ else if(P.bo){const f=Math.max(0,1-dt*5);P.bo.x*=f;P.bo.y*=f;if(Math.hypot(P.bo.x,P.bo.y)<1)P.bo=null}
+ if(P.bo){ball.x+=P.bo.x;ball.y+=P.bo.y}
  hud()};
 
 /* ---------- 경기 끝 / 나가기 ---------- */

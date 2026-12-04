@@ -1,0 +1,47 @@
+﻿# 킥오프 나이트 빌드 스크립트
+#
+# js 폴더의 파일을 번호 순서대로 합쳐서 game.js 를 만든다.
+# 합친 전체를 { } 블록으로 감싸는 것이 핵심이다. 그래야 save 나 store 같은
+# 게임 내부 변수가 페이지 바깥에서 보이지 않아서, 주소창이나 북마크에
+# javascript: 코드를 넣어 코인을 바꾸는 짓을 막을 수 있다.
+#
+# js 폴더의 파일을 고친 뒤에는 반드시 이 스크립트를 다시 돌려야 한다.
+# 돌리지 않으면 game.js 가 예전 내용이라 고친 것이 게임에 반영되지 않는다.
+#
+# 쓰는 법:  .\build.ps1
+
+$ErrorActionPreference = 'Stop'
+
+$LF = [string][char]10
+$CR = [string][char]13
+
+$root = Split-Path -Parent $MyInvocation.MyCommand.Path
+$jsDir = Join-Path $root 'js'
+
+if (-not (Test-Path $jsDir)) { throw ('js 폴더를 찾지 못했다: ' + $jsDir) }
+
+$files = Get-ChildItem -Path $jsDir -Filter '*.js' | Sort-Object Name
+if ($files.Count -eq 0) { throw 'js 폴더에 .js 파일이 없다' }
+
+$parts = New-Object System.Collections.Generic.List[string]
+$parts.Add('/* 이 파일은 build.ps1 이 js 폴더의 파일을 합쳐서 자동으로 만든다.')
+$parts.Add('   직접 고치지 말 것. 고칠 곳은 js 폴더 안의 파일이고, 고친 뒤 build.ps1 을 다시 돌린다.')
+$parts.Add('   전체를 중괄호 블록으로 감싸서 게임 내부 변수가 페이지 바깥에 드러나지 않게 한다. */')
+$parts.Add('{')
+
+foreach ($f in $files) {
+  $text = [System.IO.File]::ReadAllText($f.FullName, [System.Text.Encoding]::UTF8)
+  $text = $text.Replace($CR + $LF, $LF).TrimEnd($LF)
+  $parts.Add($text)
+}
+
+$parts.Add('}')
+
+$outPath = Join-Path $root 'game.js'
+$body = ($parts -join $LF) + $LF
+[System.IO.File]::WriteAllText($outPath, $body, (New-Object System.Text.UTF8Encoding $false))
+
+$size = (Get-Item $outPath).Length
+$lines = ($body.Split($LF).Count) - 1
+Write-Host ('game.js 생성 완료 - 파일 ' + $files.Count + '개, ' + $lines + ' 줄, ' + $size + ' 바이트')
+foreach ($f in $files) { Write-Host ('  + js/' + $f.Name) }

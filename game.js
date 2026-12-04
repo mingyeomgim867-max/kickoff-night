@@ -1,7 +1,7 @@
 /* 이 파일은 build.ps1 이 js 폴더의 파일을 합쳐서 자동으로 만든다.
    직접 고치지 말 것. 고칠 곳은 js 폴더 안의 파일이고, 고친 뒤 build.ps1 을 다시 돌린다.
-   전체를 중괄호 블록으로 감싸서 게임 내부 변수가 페이지 바깥에 드러나지 않게 한다. */
-{
+   전체를 함수로 감싸서 게임 내부 변수와 함수가 페이지 바깥에 드러나지 않게 한다. */
+(function(){
 /* 킥오프 나이트 · 기본 데이터와 저장
    화면 상수 · 난이도 · 선수 카탈로그 · 등급과 스킬 데이터 · 저장 불러오기 · 능력치와 강화 비용 · 이적 시장 생성 */
 const $=id=>document.getElementById(id);
@@ -1433,4 +1433,4 @@ if(MOCK)window.__kn={get players(){return players},get ball(){return ball},get h
 authEl.hidden=false;
 try{NET=MOCK?netMock():netFirebase();NET.auth.onChange(u=>{if(u)onLogin(u);else{ME=null;cloudReady=false;if(banOff){banOff();banOff=null}authEl.hidden=false}})}
 catch(e){aMsg('서버에 연결하지 못했다 ('+e.message+')')}
-}
+})();

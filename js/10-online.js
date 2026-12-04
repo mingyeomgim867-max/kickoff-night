@@ -63,10 +63,32 @@ $('bOut').onclick=()=>dlg(`<h3>로그아웃할까?</h3><p class="note">기록은
 document.addEventListener('click',e=>{if(e.target&&e.target.id==='bOutOk'){cloudFlush();setTimeout(()=>NET.auth.signOut(),300)}});
 
 /* ---------- 클라우드 저장 ---------- */
-let saveErr=0;
-function cloudFlush(){if(!ME||!cloudReady)return;clearTimeout(cloudT);cloudT=null;if(!(save.coins>=0))save.coins=0;if(save.coins>COINMAX)save.coins=COINMAX;
- NET.set('saves/'+ME.uid,JSON.parse(JSON.stringify(save))).then(()=>{saveErr=0}).catch(e=>{if(++saveErr===3)try{banner('저장이 서버에서 거부됐다. 관리자에게 알려줘',2.5)}catch(x){}})}
-saveHook=()=>{if(!ME||!cloudReady)return;clearTimeout(cloudT);cloudT=setTimeout(cloudFlush,1200)};
+/* 같은 계정을 창 두 개로 켜놓고 도박에 지면 예전 코인을 든 다른 창으로 덮어쓰는 짓을 막는다.
+   저장할 때마다 번호(sv)를 1씩 올리고 서버 규칙이 "지금보다 딱 1 큰 번호"만 받아준다.
+   예전 상태를 든 창은 번호가 뒤처져 있어서 서버가 거부하고 그 창은 그 자리에서 멈춘다.
+   접속 번호(sid)는 같은 계정에 새 창이 들어왔을 때 먼저 켜둔 창을 바로 세우는 용도다 */
+let saveErr=0,svNum=0,mySid='',sidOff=null,locked=false;
+const newSid=()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36);
+function lockOut(){if(locked)return;locked=true;cloudReady=false;clearTimeout(cloudT);cloudT=null;
+ if(sidOff){try{sidOff()}catch(e){}sidOff=null}
+ try{if(PVP)pvpQuit()}catch(e){}
+ dlg(`<h3>다른 곳에서 접속했다</h3><p class="note">같은 계정을 다른 창이나 다른 기기에서 열었다. 기록이 섞이지 않게 이 창은 여기서 멈춘다. 계속하려면 새로고침해 줘.</p><button class="go" id="lkR">새로고침</button>`);
+ try{$('dlg').dataset.lock=1;$('lkR').onclick=()=>location.reload()}catch(e){}}
+/* 서버에 들어 있는 번호가 내 번호보다 앞서 있으면 다른 창이 먼저 저장한 것이다 */
+async function svConflict(){let cur=null;try{cur=await NET.get('saves/'+ME.uid)}catch(e){return false}
+ return !!(cur&&Math.floor(+cur.sv||0)>svNum)}
+function cloudFlush(){if(!ME||!cloudReady||locked)return;clearTimeout(cloudT);cloudT=null;if(!(save.coins>=0))save.coins=0;if(save.coins>COINMAX)save.coins=COINMAX;
+ const nv=svNum+1,body=JSON.parse(JSON.stringify(save));body.sv=nv;body.sid=mySid;
+ NET.set('saves/'+ME.uid,body).then(()=>{svNum=nv;saveErr=0}).catch(async e=>{if(await svConflict()){lockOut();return}
+  if(++saveErr===3)try{banner('저장이 서버에서 거부됐다. 관리자에게 알려줘',2.5)}catch(x){}})}
+/* 로그인 직후 내 접속 번호를 서버에 올려서 이 창이 주인이라고 알린다.
+   먼저 켜져 있던 창은 이 값이 바뀌는 걸 보고 스스로 멈춘다 */
+function claimSid(){mySid=newSid();locked=false;saveErr=0;
+ if(sidOff){try{sidOff()}catch(e){}sidOff=null}
+ const nv=svNum+1,body=JSON.parse(JSON.stringify(save));body.sv=nv;body.sid=mySid;
+ NET.set('saves/'+ME.uid,body).then(()=>{svNum=nv;
+  sidOff=NET.on('saves/'+ME.uid+'/sid',v=>{if(v&&mySid&&v!==mySid)lockOut()})}).catch(async()=>{if(await svConflict())lockOut()})}
+saveHook=()=>{if(!ME||!cloudReady||locked)return;clearTimeout(cloudT);cloudT=setTimeout(cloudFlush,1200)};
 addEventListener('visibilitychange',()=>{if(document.hidden)cloudFlush()});addEventListener('pagehide',cloudFlush);
 const hasProgress=s=>s&&(s.coins!==10000||(s.own||[]).length>6||(s.own||[]).some(o=>o.lv>0||o.ev>0));
 function useSave(s){const old=JSON.stringify(save);try{applySave(s)}catch(e){save=JSON.parse(old)}save.pend=null;if(!save.mk||!save.mk.length)save.mk=genMarket();diff=DIFF[save.dk];autoFill();try{localStorage.setItem('kn-save',JSON.stringify(save))}catch(e){}try{updRk()}catch(e){}show('home')}
@@ -76,11 +98,11 @@ async function onLogin(u){ME=u;cloudReady=false;$('accN').textContent=u.name+' �
  NET.update('profiles/'+u.uid,{n:u.name,t:Date.now()}).catch(()=>{});
  let cs=null;try{cs=await NET.get('saves/'+u.uid)}catch(e){authEl.hidden=false;aMsg('기록을 불러오지 못했다. 인터넷 연결을 확인하고 다시 로그인해 줘');return}
  authEl.hidden=true;
- if(cs){useSave(cs);cloudReady=true;return}
+ if(cs){svNum=Math.max(0,Math.floor(+cs.sv||0));useSave(cs);cloudReady=true;claimSid();return}
  const local=null;
  if(hasProgress(local)){dlg(`<h3>처음 로그인했다</h3><p class="note">이 기기에 예전에 하던 기록이 있다 (코인 ${fmt(+local.coins||0)} 선수 ${(local.own||[]).length}명). 이 기록을 계정으로 가져올까?</p><button class="go" id="impY" data-g="close">가져오기</button><button class="ghost" id="impN" data-g="close">새로 시작</button>`);
   $('dlg').dataset.lock=1;const fin=yes=>{delete $('dlg').dataset.lock;useSave(yes?local:null);cloudReady=true;store()};$('impY').onclick=()=>fin(true);$('impN').onclick=()=>fin(false)}
- else{useSave(null);cloudReady=true;store()}}
+ else{svNum=0;useSave(null);cloudReady=true;claimSid();store()}}
 function banned(){cloudReady=false;authEl.hidden=false;authEl.querySelector('.ab').innerHTML='<h2>이용 정지</h2><p class="note">이 계정은 이용이 정지되었다. 게임 관리자에게 문의해 줘.</p>'}
 
 /* 온라인에서는 저장 코드로 불러오기를 막는다 (숨긴 버튼을 개발자 도구로 되살려도 동작하지 않게) */

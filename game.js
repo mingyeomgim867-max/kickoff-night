@@ -1311,7 +1311,7 @@ document.addEventListener('click',e=>{if(e.target&&e.target.id==='bOutOk'){cloud
    저장할 때마다 번호(sv)를 1씩 올리고 서버 규칙이 "지금보다 딱 1 큰 번호"만 받아준다.
    예전 상태를 든 창은 번호가 뒤처져 있어서 서버가 거부하고 그 창은 그 자리에서 멈춘다.
    접속 번호(sid)는 같은 계정에 새 창이 들어왔을 때 먼저 켜둔 창을 바로 세우는 용도다 */
-let saveErr=0,svNum=0,mySid='',sidOff=null,locked=false;
+let saveErr=0,svNum=0,mySid='',sidOff=null,locked=false,flying=false,dirty=false;
 const newSid=()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36);
 function lockOut(){if(locked)return;locked=true;cloudReady=false;clearTimeout(cloudT);cloudT=null;
  if(sidOff){try{sidOff()}catch(e){}sidOff=null}
@@ -1321,17 +1321,29 @@ function lockOut(){if(locked)return;locked=true;cloudReady=false;clearTimeout(cl
 /* 서버에 들어 있는 번호가 내 번호보다 앞서 있으면 다른 창이 먼저 저장한 것이다 */
 async function svConflict(){let cur=null;try{cur=await NET.get('saves/'+ME.uid)}catch(e){return false}
  return !!(cur&&Math.floor(+cur.sv||0)>svNum)}
-function cloudFlush(){if(!ME||!cloudReady||locked)return;clearTimeout(cloudT);cloudT=null;if(!(save.coins>=0))save.coins=0;if(save.coins>COINMAX)save.coins=COINMAX;
- const nv=svNum+1,body=JSON.parse(JSON.stringify(save));body.sv=nv;body.sid=mySid;
- NET.set('saves/'+ME.uid,body).then(()=>{svNum=nv;saveErr=0}).catch(async e=>{if(await svConflict()){lockOut();return}
-  if(++saveErr===3)try{banner('저장이 서버에서 거부됐다. 관리자에게 알려줘',2.5)}catch(x){}})}
+/* 저장은 반드시 한 번에 하나씩만 보낸다.
+   앞의 저장이 아직 서버에 가 있는 동안 또 보내면 둘 다 같은 번호를 달게 되고
+   늦게 도착한 쪽이 거부당해서 최신 상태가 통째로 날아간다. 탭을 바꾸거나 창을 닫을 때
+   바로 한 번 더 저장하기 때문에 하필 가장 중요한 마지막 상태가 이렇게 사라졌다.
+   그래서 보내는 중이면 표시만 해두고(dirty) 끝난 뒤에 이어서 보낸다 */
+function cloudFlush(){if(!ME||!cloudReady||locked)return;clearTimeout(cloudT);cloudT=null;
+ if(flying){dirty=true;return}
+ if(!(save.coins>=0))save.coins=0;if(save.coins>COINMAX)save.coins=COINMAX;
+ const nv=svNum+1,body=JSON.parse(JSON.stringify(save));body.sv=nv;body.sid=mySid;flying=true;dirty=false;
+ NET.set('saves/'+ME.uid,body).then(()=>{svNum=nv;saveErr=0;flying=false;if(dirty)cloudFlush()})
+  .catch(async e=>{flying=false;
+   if(await svConflict()){lockOut();return}
+   /* 인터넷이 잠깐 끊긴 것일 수 있으니 조금 기다렸다가 세 번까지 다시 보낸다 */
+   if(++saveErr<4){setTimeout(()=>{if(!locked)cloudFlush()},500*saveErr);return}
+   try{banner('저장이 서버에서 거부됐다. 관리자에게 알려줘',2.5)}catch(x){}})}
 /* 로그인 직후 내 접속 번호를 서버에 올려서 이 창이 주인이라고 알린다.
    먼저 켜져 있던 창은 이 값이 바뀌는 걸 보고 스스로 멈춘다 */
-function claimSid(){mySid=newSid();locked=false;saveErr=0;
+function claimSid(){mySid=newSid();locked=false;saveErr=0;flying=true;dirty=false;
  if(sidOff){try{sidOff()}catch(e){}sidOff=null}
  const nv=svNum+1,body=JSON.parse(JSON.stringify(save));body.sv=nv;body.sid=mySid;
- NET.set('saves/'+ME.uid,body).then(()=>{svNum=nv;
-  sidOff=NET.on('saves/'+ME.uid+'/sid',v=>{if(v&&mySid&&v!==mySid)lockOut()})}).catch(async()=>{if(await svConflict())lockOut()})}
+ NET.set('saves/'+ME.uid,body).then(()=>{svNum=nv;flying=false;
+  sidOff=NET.on('saves/'+ME.uid+'/sid',v=>{if(v&&mySid&&v!==mySid)lockOut()});
+  if(dirty)cloudFlush()}).catch(async()=>{flying=false;if(await svConflict())lockOut()})}
 saveHook=()=>{if(!ME||!cloudReady||locked)return;clearTimeout(cloudT);cloudT=setTimeout(cloudFlush,1200)};
 addEventListener('visibilitychange',()=>{if(document.hidden)cloudFlush()});addEventListener('pagehide',cloudFlush);
 const hasProgress=s=>s&&(s.coins!==10000||(s.own||[]).length>6||(s.own||[]).some(o=>o.lv>0||o.ev>0));
